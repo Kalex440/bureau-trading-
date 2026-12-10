@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bureau de trading</title>
+<meta name="claude:search" content="Bureau de trading en 3D isométrique, sombre avec des contours néon jaunes, où des agents en voxel quittent le salon pour s'asseoir à un poste quand leur stratégie ouvre une position, puis reviennent se reposer. Grand écran de résultats, horloges des sessions de marché, taureau doré, deux étages (forex MT5 et indices). Simulation avec argent fictif.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: salle de marché la nuit, sobre et nerveuse
+   IDEA: un étage de bureau vu en maquette, où chaque stratégie est un employé
+   PICTURE: le bureau 3D plein écran, néons jaunes, écrans verts et rouges
+   COLOUR: noir graphite, jaune néon #ffd21f, vert gain #3ddc84, rouge perte #ff4d5e
+   TYPE: Space Grotesk pour les titres, JetBrains Mono pour les chiffres */
+:root{color-scheme:dark;--bg:#0d0e12;--pan:rgba(16,17,22,.9);--line:#2a2c35;--ink:#eceef4;--dim:#8e92a3;--neon:#ffd21f;--up:#3ddc84;--down:#ff4d5e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#1b1d24,#0b0c10 70%);color:var(--ink);font:14px/1.4 'Space Grotesk',system-ui,sans-serif}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#scene.drag{cursor:grabbing}
+.top{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:10px 16px;background:linear-gradient(#111217,rgba(17,18,23,.85));border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand b{display:block;font-size:17px;letter-spacing:.02em}.brand b span{color:var(--neon)}
+.brand small{color:var(--dim);font-size:11px;letter-spacing:.08em}
+.sp{flex:1}
+.floors{display:flex;gap:8px;flex-wrap:wrap}
+.floor{display:flex;align-items:center;gap:10px;background:none;border:1px solid transparent;border-radius:10px;padding:6px 12px;color:var(--ink);font:inherit;cursor:pointer;text-align:left;min-height:44px}
+.floor .n{font:600 20px 'JetBrains Mono',monospace;color:var(--dim)}
+.floor b{display:block;font-size:13px}.floor small{color:var(--dim);font-size:11px}
+.floor[aria-pressed=true]{border-color:var(--neon);background:rgba(255,210,31,.08)}
+.floor[aria-pressed=true] .n,.floor[aria-pressed=true] b{color:var(--neon)}
+.floor:focus-visible,.seg button:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+</style>
+<header class="top">
+  <div class="brand"><b>Bureau de trading <span>K</span></b><small>CHOISIS TON ÉTAGE</small></div>
+  <span class="sp"></span>
+  <div class="floors" id="floors">
+    <button class="floor" data-f="0" type="button" aria-pressed="true"><span class="n">01</span><span><b>Opérations MT5</b><small>Forex · EUR/USD, USD/CAD, USD/JPY</small></span></button>
+    <button class="floor" data-f="1" type="button" aria-pressed="false"><span class="n">02</span><span><b>Indices et or</b><small>US30 · NAS100 · XAU/USD</small></span></button>
+  </div>
+</header>
+
+<style>
+.hud{position:fixed;left:16px;top:84px;z-index:4;max-width:340px}
+.hud .lbl{color:var(--dim);font-size:11px;letter-spacing:.1em}
+.big{font:700 clamp(32px,4.4vw,48px)/1.05 'Space Grotesk',sans-serif;margin:4px 0 10px;color:var(--up);white-space:nowrap}
+.big.neg{color:var(--down)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--pan)}
+.seg button{background:none;border:0;color:var(--dim);font:inherit;font-size:12px;padding:6px 12px;border-radius:7px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed=true]{background:var(--neon);color:#111;font-weight:700}
+.etat{margin-top:12px;font-size:12px;color:var(--dim)}.etat b{color:var(--ink)}
+.note{position:fixed;left:16px;bottom:12px;z-index:4;font-size:11px;color:var(--dim);max-width:60vw}
+</style>
+<section class="hud" aria-label="Résultats du jour">
+  <div class="lbl" id="bigLbl">CLÔTURÉS AUJOURD'HUI</div>
+  <div class="big mono" id="big">+0,00 $</div>
+  <div class="seg" id="mode" role="group" aria-label="Résultat affiché">
+    <button type="button" data-m="clos" aria-pressed="true">Clôturés</button>
+    <button type="button" data-m="ouv" aria-pressed="false">Ouverts</button>
+    <button type="button" data-m="tous" aria-pressed="false">Les deux</button>
+  </div>
+  <div class="etat">MON BUREAU · <b id="nOp">0</b> en opération · <b id="nRep">0</b> au repos</div>
+</section>
+
+<style>
+.side{position:fixed;right:16px;top:84px;bottom:16px;width:300px;z-index:4;display:flex;flex-direction:column;gap:10px}
+.box{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px;backdrop-filter:blur(6px)}
+.box h2{margin:0 0 8px;font-size:12px;letter-spacing:.1em;color:var(--dim);font-weight:500;display:flex;justify-content:space-between}
+.box h2 b{color:var(--neon);font-weight:700}
+#agents{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px}
+#agents li{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;cursor:pointer}
+#agents li:hover{background:rgba(255,255,255,.05)}
+#agents i{width:8px;height:8px;border-radius:50%;background:#555}
+#agents li.op i{background:var(--neon);box-shadow:0 0 6px var(--neon)}
+#agents li.marche i{background:#7cc4ff}
+#agents span small{display:block;color:var(--dim);font-size:10px}#agents .nm{display:block}
+.up{color:var(--up)}.down{color:var(--down)}
+#log{list-style:none;margin:0;padding:0;font-size:11px;overflow:auto;flex:1;min-height:0}
+#log li{padding:4px 0;border-bottom:1px dashed #23252d;display:flex;gap:8px}
+#log time{color:var(--dim);flex:none}
+.box.grow{flex:1;min-height:120px;display:flex;flex-direction:column}
+.tog{display:none}
+@media(max-width:860px){
+  .side{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:auto}
+  .side .grow{display:none}
+  #agents{grid-template-columns:1fr 1fr;max-height:140px;overflow:auto}
+  .hud{top:150px;left:12px}.big{font-size:32px}
+  .floor small{display:none}
+  .note{display:none}
+}
+</style>
+<aside class="side">
+  <section class="box" aria-label="Agents">
+    <h2>AGENTS · TOUCHE POUR LE RAPPORT <b id="agTot"></b></h2>
+    <ul id="agents"></ul>
+  </section>
+  <section class="box grow" aria-label="Journal">
+    <h2>JOURNAL <span id="clk" class="mono"></span></h2>
+    <ul id="log" aria-live="polite"></ul>
+  </section>
+</aside>
+<p class="note">Simulation · cours et résultats fictifs, argent fictif · pas un conseil financier · touche un agent pour son rapport · glisser pour tourner, molette pour zoomer</p>
+
+<style>
+#rapport{position:fixed;inset:0;z-index:20;background:rgba(5,6,10,.6);display:grid;place-items:center;padding:16px}
+#rapport[hidden]{display:none}
+.rp-doc{width:min(900px,100%);max-height:100%;overflow:auto;background:#eef3fd;color:#141a2e;border-radius:16px;font:16px/1.6 'Space Grotesk',system-ui,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.rp-in{padding:0 clamp(16px,4vw,40px)}
+.rp-head{position:sticky;top:0;z-index:1;background:linear-gradient(120deg,#0d2a63,#1a4aa8);color:#fff;padding:24px 0 20px;display:flex;align-items:flex-start}
+.rp-head .rp-in{flex:1}
+.rp-kick{font:600 11px/1.5 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:#b9c8ee}
+.rp-head h2{margin:6px 0 12px;font-size:clamp(26px,4vw,38px);line-height:1.1}
+.rp-pills{display:flex;gap:8px;flex-wrap:wrap}
+.rp-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:600}
+.rp-pill i{width:9px;height:9px;border-radius:50%}
+.rp-x{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:10px;width:44px;height:44px;margin-right:16px;cursor:pointer;font-size:18px;flex:none}
+.rp-body{padding-bottom:32px}
+.rp-alerte{margin:24px 0;background:#fdf1dc;border:1px solid #d9a443;border-radius:14px;padding:16px 20px}
+.rp-alerte h3{margin:0 0 6px;color:#b26f0a;font-size:18px}.rp-alerte p{margin:0}
+.rp-h{color:#2257d6;font-size:24px;margin:28px 0 12px}
+.rp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.rp-t{background:#fff;border:1px solid #d6e0f5;border-radius:12px;padding:12px 14px;display:grid;gap:2px}
+.rp-t small{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#4b5675}
+.rp-t b{font-size:22px}.rp-t span{font:12px 'JetBrains Mono',monospace;color:#4b5675}
+.rp-up{color:#159a6c}.rp-down{color:#d64545}
+.rp-note{color:#4b5675;font-size:14px}
+.rp-list{padding-left:20px}.rp-list li{margin:6px 0}
+.rp-tab{overflow-x:auto;background:#fff;border:1px solid #d6e0f5;border-radius:12px}
+.rp-tab table{width:100%;border-collapse:collapse;font-size:14px}
+.rp-tab th{background:#dde7fb;text-align:left;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#4b5675;padding:10px 12px;text-transform:uppercase}
+.rp-tab td{padding:10px 12px;border-top:1px solid #e3eaf8;white-space:nowrap}.rp-tab td:nth-child(3){white-space:normal}
+.rp-ref td{background:#eef3fd}
+.rp-m{font-family:'JetBrains Mono',monospace;font-size:13px}
+.rp-tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.rp-tag.ref{background:#dbe6fb;color:#2257d6}.rp-tag.moy{background:#e8ecf5;color:#4b5675}
+.rp-tag.vente{background:#fbe1e1;color:#c43b3b}.rp-tag.achat{background:#dcf5ea;color:#11845c}
+.rp-card{background:#fff;border:1px solid #d6e0f5;border-radius:16px;padding:18px}
+.rp-card-h{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:17px}
+.rp-svg{background:#eef3fd;border:1px solid #d6e0f5;border-radius:12px;padding:8px;overflow-x:auto}.rp-svg svg{display:block;width:100%;min-width:560px;height:auto}
+.rp-steps{list-style:none;counter-reset:s;padding:0;margin:16px 0}
+.rp-steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px}
+.rp-steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;border-radius:50%;background:#2257d6;color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+@media(max-width:600px){.rp-head{position:static}#rapport{padding:8px}}
+.rp-planb{border:1px dashed #2257d6;background:#eef3fd;border-radius:12px;padding:12px 16px;font-size:15px}.rp-planb b{color:#2257d6}
+</style>
+<div id="rapport" hidden role="dialog" aria-modal="true" aria-label="Rapport du bot"><div class="rp-doc"></div></div>
+
+<canvas id="scene" aria-label="Bureau de trading en 3D : postes de travail, salon, écran mural de résultats et horloges des sessions"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const fmt = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+const cv = $('#scene');
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 1.6)); R.setClearColor(0, 0);
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(24, 1, 1, 1000);
+scene.add(new THREE.HemisphereLight(0xc8ccff, 0x202024, .75));
+const key = new THREE.DirectionalLight(0xffffff, .55); key.position.set(30, 60, 40); scene.add(key);
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .75, ...o });
+const NEON = 0xffd21f;
+const box = (w, h, d, m, x, y, z, parent = scene) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; };
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); return { c, g: c.getContext('2d'), t }; };
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+// --- L'étage : sol, murs, néons
+const FW = 64, FD = 38, x0 = -FW / 2, z0 = -FD / 2;
+box(FW + 2, 1.2, FD + 2, M(0x16171c), 0, -.6, 0);
+box(FW, .05, FD, M(0x3a3a41, { roughness: .6 }), 0, .03, 0);
+box(FW, 7, .5, M(0x1c1d22), 0, 3.5, z0);
+box(.5, 7, FD, M(0x1c1d22), x0, 3.5, 0);
+for (let k = 0; k < 22; k++) box(.25, 6.6, .2, M(0x25262c), -20 + k * 2.4 + (k > 10 ? 12 : 0), 3.4, z0 + .35); // lames murales
+const neonM = new THREE.MeshBasicMaterial({ color: NEON });
+const neonHalo = new THREE.MeshBasicMaterial({ color: NEON, transparent: true, opacity: .18, depthWrite: false, blending: THREE.AdditiveBlending });
+const neon = (w, d, x, y, z) => { box(w, .14, d, neonM, x, y, z); box(w + .6, .7, d + .6, neonHalo, x, y, z); };
+neon(FW + 2, .14, 0, .05, z0 - 1); neon(FW + 2, .14, 0, .05, -z0 + 1); neon(.14, FD + 2, x0 - 1, .05, 0); neon(.14, FD + 2, -x0 + 1, .05, 0);
+neon(FW, .14, 0, 7.05, z0); neon(.14, FD, x0, 7.05, 0);
+// rambarde vitrée côté avant et droit
+const verre = new THREE.MeshStandardMaterial({ color: 0x99aacc, transparent: true, opacity: .12, roughness: .1 });
+box(FW, 1.2, .1, verre, 0, .6, -z0); box(.1, 1.2, FD, verre, -x0, .6, 0);
+neon(FW, .1, 0, 1.25, -z0); neon(.1, FD, -x0, 1.25, 0);
+
+// --- Mur du fond : horloges des sessions, écran des résultats, logo
+const SESS = [['SYDNEY', 'Australia/Sydney'], ['TOKYO', 'Asia/Tokyo'], ['LONDRES', 'Europe/London'], ['NEW YORK', 'America/New_York']];
+const horloges = SESS.map(([nom, tz], k) => {
+  const t = toile(256, 128); const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshBasicMaterial({ map: t.t }));
+  m.position.set(-26 + k * 5.6, 5.4, z0 + .7); scene.add(m); box(5.3, 2.8, .15, M(0x0b0b0e), -26 + k * 5.6, 5.4, z0 + .58); return { t, nom, tz };
+});
+function majHorloges() {
+  horloges.forEach(({ t, nom, tz }) => {
+    const { g } = t; const h = new Date().toLocaleTimeString('fr-FR', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
+    const hh = +h.slice(0, 2), ouvert = hh >= 8 && hh < 17;
+    g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 256, 128); g.strokeStyle = ouvert ? '#3ddc84' : '#3a3c46'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 122);
+    g.fillStyle = '#fff'; g.font = '700 54px JetBrains Mono, monospace'; g.textAlign = 'center'; g.fillText(h, 128, 70);
+    g.font = '600 20px Space Grotesk, sans-serif'; g.fillStyle = ouvert ? '#3ddc84' : '#8e92a3'; g.fillText(nom + (ouvert ? ' · OUVERT' : ' · FERMÉ'), 128, 108);
+    t.t.needsUpdate = true;
+  });
+}
+const ecran = toile(1024, 360);
+const ecranM = new THREE.Mesh(new THREE.PlaneGeometry(22, 7.7), new THREE.MeshBasicMaterial({ map: ecran.t }));
+ecranM.position.set(10, 3.9, z0 + .7); scene.add(ecranM);
+box(22.6, 8.3, .2, M(0x0b0b0e), 10, 3.9, z0 + .5);
+const logo = toile(256, 256); { const g = logo.g; g.strokeStyle = '#ffd21f'; g.lineWidth = 14; g.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; g.lineTo(128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110); } g.closePath(); g.stroke(); g.fillStyle = '#ffd21f'; g.font = '700 120px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 128, 136); logo.t.needsUpdate = true; }
+const logoM = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: logo.t, transparent: true })); logoM.position.set(x0 + .3, 4, -6); logoM.rotation.y = Math.PI / 2; scene.add(logoM);
+
+// --- Salon (à gauche) : canapés, billard, comptoir café, taureau doré
+const salon = { x: -22, z: 4 };
+box(10, 1, 3, M(0x3a3d48), -25, .5, 13); box(10, 1.6, .8, M(0x3a3d48), -25, 1.2, 14.2);
+box(3, 1, 8, M(0x3a3d48), -29, .5, 5);
+box(5, 1.1, 2.8, M(0x1f6b45), -20, .9, -6); box(5.4, .2, 3.2, M(0x5a3a22), -20, 1.5, -6);
+box(9, 1.6, 2, M(0x2c2e36), -24, .8, -13); box(9, .1, 2.2, M(0xd9d4c8), -24, 1.65, -13);
+for (let k = 0; k < 3; k++) box(.6, .8, .6, M(0xe8e8ee), -27 + k * 2.5, 2.1, -13.2);
+const plante = (x, z) => { box(1, 1, 1, M(0x3a3a40), x, .5, z); const c = new THREE.Mesh(new THREE.ConeGeometry(.9, 2.4, 7), M(0x2f7d45)); c.position.set(x, 2.2, z); scene.add(c); };
+plante(-30, -16); plante(-14, 16); plante(30, -16);
+{ // taureau doré
+  const or = M(0xe0b23a, { metalness: .35, roughness: .35, emissive: 0x5a3c00, emissiveIntensity: .6 }), g = new THREE.Group();
+  box(3.2, 1.6, 1.5, or, 0, 2, 0, g); box(1.2, 1.2, 1.1, or, 2, 2.4, 0, g);
+  [[-1.2, .5], [-1.2, -.5], [1.1, .5], [1.1, -.5]].forEach(([x, z]) => box(.35, 1.3, .35, or, x, .9, z, g));
+  [.45, -.45].forEach((z) => { const c = new THREE.Mesh(new THREE.ConeGeometry(.15, .9, 6), or); c.position.set(2.4, 3.2, z); c.rotation.z = -.6; g.add(c); });
+  box(4.4, .4, 2.4, M(0x111114), 0, .2, 0, g);
+  g.position.set(-8, 0, 15); g.rotation.y = -.5; scene.add(g);
+}
+
+// --- Postes de travail : 3 rangées de 4
+const postes = [];
+const boisM = M(0x3a3b42), pietM = M(0x1d1e22), chaiseM = M(0x262832);
+for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+  const x = -6 + c * 8.5, z = -9 + r * 8;
+  box(6, .2, 2.6, boisM, x, 1.5, z); box(.2, 1.5, 2.4, pietM, x - 2.8, .75, z); box(.2, 1.5, 2.4, pietM, x + 2.8, .75, z);
+  const lumi = new THREE.Mesh(new THREE.BoxGeometry(6.2, .06, .06), new THREE.MeshBasicMaterial({ color: NEON, transparent: true, opacity: .15 })); lumi.position.set(x, 1.42, z + 1.32); scene.add(lumi);
+  const ecrans = [-1.3, 1.3].map((dx) => {
+    const t = toile(160, 100); const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.45), new THREE.MeshBasicMaterial({ map: t.t }));
+    m.position.set(x + dx, 2.6, z - .7); m.rotation.x = -.08; scene.add(m); box(2.4, 1.55, .12, pietM, x + dx, 2.6, z - .78); box(.15, .9, .15, pietM, x + dx, 1.9, z - .8);
+    return t;
+  });
+  box(1.6, 1.4, 1.6, chaiseM, x, .7, z + 2); box(1.6, 1.8, .3, chaiseM, x, 1.9, z + 2.8);
+  box(.5, .5, .5, M(0xf2f2f2), x + 2.2, 1.85, z + .4); // tasse
+  const etiq = toile(512, 96); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: etiq.t, transparent: true, depthWrite: false, opacity: 0 }));
+  s.scale.set(7, 7 * 96 / 512, 1); s.position.set(x, 4.4, z - .5); scene.add(s);
+  postes.push({ x, z, ecrans, etiq, s, agent: null });
+}
+
+// --- Les agents (personnages en voxel)
+const COULEURS = [0xf2d16b, 0x7cc4ff, 0xb9e6ff, 0x5b7cf2, 0xf5f0e6, 0x9fe3c1, 0xffb36b, 0xc9b8ff];
+function bonhomme(col) {
+  const g = new THREE.Group(), m = M(col, { roughness: .5 }), d = M(new THREE.Color(col).multiplyScalar(.7));
+  box(.55, .9, .55, d, -.35, .45, 0, g); box(.55, .9, .55, d, .35, .45, 0, g);
+  box(1.4, 1.3, .9, m, 0, 1.55, 0, g);
+  box(.4, 1.1, .4, m, -.95, 1.55, 0, g); box(.4, 1.1, .4, m, .95, 1.55, 0, g);
+  box(1.5, 1.4, 1.3, m, 0, 2.95, 0, g);
+  box(.5, .5, .3, m, -.55, 3.8, 0, g); box(.5, .5, .3, m, .55, 3.8, 0, g); // oreilles d'ourson
+  box(.18, .18, .05, M(0x111111), -.35, 3.05, .66, g); box(.18, .18, .05, M(0x111111), .35, 3.05, .66, g);
+  scene.add(g); return g;
+}
+const ETAGES = [
+  { nom: 'Opérations MT5', paires: [['EURUSD', 1.0842, .00012, 1e5, 4], ['USDCAD', 1.3615, .00014, 73000, 4], ['USDJPY', 151.42, .018, 660, 2], ['GBPUSD', 1.2688, .00015, 1e5, 4]], setups: ['Setup 3.1', 'Setup 3.2', 'Setup 3.3', 'Setup 3.4', 'Cassure H1', 'Retour M30', 'Confluence H4', 'Range Asie', 'Londres open', 'NY open', 'Tendance D1', 'Scalp M15', 'Moyenne 50', 'RSI 30/70'] },
+  { nom: 'Indices et or', paires: [['US30', 38950, 9, 1, 0], ['NAS100', 17620, 6, 1, 1], ['XAUUSD', 2318.4, .6, 100, 2], ['GER40', 18210, 5, 1.08, 1]], setups: ['Gap NY', 'Cassure 9h30', 'Or tendance', 'Pullback EMA', 'Ouverture DAX', 'VWAP', 'Range 1h', 'Momentum', 'Fade extrêmes', 'Breakout news', 'Swing D1', 'Scalp 5 min', 'ATR stop', 'Retest'] },
+];
+const S = { etage: 0, mode: 'clos', mini: 0 };
+let A = [], P = {}, clos = 0, courbe = [], journal = [];
+
+function lancerEtage(i) {
+  S.etage = i; const E = ETAGES[i];
+  A.forEach((a) => scene.remove(a.g)); postes.forEach((p) => { p.agent = null; p.s.material.opacity = 0; });
+  P = {}; E.paires.forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px) }; for (let k = 0; k < 60; k++) pasPrix(P[n]); P[n].ouv = P[n].px; P[n].journee = [P[n].px]; });
+  clos = 0; courbe = [0]; journal = [];
+  A = E.setups.map((setup, k) => {
+    const g = bonhomme(COULEURS[k % COULEURS.length]);
+    const spot = { x: salon.x + (k % 4) * 2.6 - 4, z: salon.z + Math.floor(k / 4) * 3 - 3 };
+    g.position.set(spot.x, 0, spot.z); g.rotation.y = Math.random() * 6;
+    return { g, setup, paire: E.paires[k % E.paires.length][0], etat: 'repos', spot, poste: null, pos: null, pnl: 0, trades: [], attente: 2 + Math.random() * 12 };
+  });
+  document.querySelectorAll('.floor').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.f === i)));
+  log(`Étage ${String(i + 1).padStart(2, '0')} · ${E.nom} : ${A.length} agents arrivés au bureau`);
+  majListe();
+}
+function pasPrix(p) { p.px = Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift(); if (p.journee) { p.journee.push(p.px); if (p.journee.length > 3000) p.journee.shift(); } }
+const pnlDe = (a) => { const p = P[a.paire]; return (p.px - a.pos.entree) * a.pos.sens * a.pos.lots * p.val; };
+function log(txt, cls) { journal.unshift({ h: new Date().toLocaleTimeString('fr-FR'), txt, cls }); journal = journal.slice(0, 40); majJournal(); }
+
+// --- Dessins sur les textures
+function dessinerEcran(t, p, sens) {
+  const { g, c } = t, W = c.width, H = c.height, h = p.hist, mx = Math.max(...h), mn = Math.min(...h);
+  g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#1b1d24'; for (let y = 20; y < H; y += 20) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  for (let k = 1; k < h.length; k += 2) { const x = k / h.length * W, y1 = H - 8 - (h[k - 1] - mn) / (mx - mn || 1) * (H - 16), y2 = H - 8 - (h[k] - mn) / (mx - mn || 1) * (H - 16); g.fillStyle = h[k] >= h[k - 1] ? '#3ddc84' : '#ff4d5e'; g.fillRect(x - 1, Math.min(y1, y2), 3, Math.max(2, Math.abs(y2 - y1))); }
+  if (sens) { g.fillStyle = sens > 0 ? '#3ddc84' : '#ff4d5e'; g.font = '700 16px JetBrains Mono'; g.fillText(sens > 0 ? 'ACHAT' : 'VENTE', 6, 18); }
+  t.t.needsUpdate = true;
+}
+function dessinerEtiquette(p, a) {
+  const { g } = p.etiq, v = pnlDe(a), col = v >= 0 ? '#3ddc84' : '#ff4d5e';
+  g.clearRect(0, 0, 512, 96); g.fillStyle = 'rgba(10,10,14,.92)'; rr(g, 4, 10, 504, 76, 38); g.fill();
+  g.lineWidth = 4; g.strokeStyle = col; g.stroke();
+  g.fillStyle = col; g.beginPath(); g.arc(44, 48, 10, 0, 7); g.fill();
+  g.textBaseline = 'middle'; g.font = '700 30px JetBrains Mono, monospace'; const val = fmt(v).replace(' $', '$'), wv = g.measureText(val).width;
+  g.fillStyle = col; g.textAlign = 'right'; g.fillText(val, 492, 48); g.textAlign = 'left';
+  g.fillStyle = '#fff'; g.font = '700 28px Space Grotesk, sans-serif'; let nom = `${a.setup.toUpperCase()} · ${a.paire}`; while (g.measureText(nom).width > 492 - wv - 84 && nom.length > 4) nom = nom.slice(0, -1); g.fillText(nom, 66, 48);
+  p.etiq.t.needsUpdate = true;
+}
+function dessinerMur() {
+  const { g } = ecran, W = 1024, H = 360, ouv = A.filter((a) => a.pos).reduce((s, a) => s + pnlDe(a), 0), tot = clos + ouv;
+  g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
+  g.fillStyle = tot >= 0 ? '#3ddc84' : '#ff4d5e'; g.font = '700 64px Space Grotesk, sans-serif'; g.fillText('US$ ' + fmt(tot).replace(' $', ''), 28, 80);
+  g.fillStyle = '#8e92a3'; g.font = '500 24px Space Grotesk, sans-serif'; g.fillText(`${ETAGES[S.etage].nom.toUpperCase()} · RÉSULTAT DU JOUR (FICTIF)`, 30, 118);
+  const c = [...courbe, tot], mx = Math.max(10, ...c), mn = Math.min(-10, ...c), y = (v) => H - 24 - (v - mn) / (mx - mn) * (H - 160);
+  g.strokeStyle = '#2a2c35'; g.beginPath(); g.moveTo(28, y(0)); g.lineTo(W - 28, y(0)); g.stroke();
+  g.strokeStyle = tot >= 0 ? '#3ddc84' : '#ff4d5e'; g.lineWidth = 5; g.beginPath();
+  c.forEach((v, k) => { const x = 28 + k / Math.max(1, c.length - 1) * (W - 56); k ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)); }); g.stroke(); g.lineWidth = 1;
+  ecran.t.needsUpdate = true;
+  return { ouv, tot };
+}
+
+// --- Interface
+const $ag = $('#agents');
+function majListe() {
+  if ($ag.children.length !== A.length || $ag.dataset.etage !== String(S.etage)) {
+    $ag.innerHTML = ''; $ag.dataset.etage = S.etage;
+    A.forEach((a) => {
+      const li = document.createElement('li'); li.tabIndex = 0; li.title = 'Ouvrir le rapport de ' + a.setup;
+      li.innerHTML = '<i></i><span><span class="nm"></span><small></small></span><b class="mono"></b>';
+      li.querySelector('.nm').textContent = a.setup;
+      li.addEventListener('click', () => { Object.assign(camT, { tx: a.g.position.x, tz: a.g.position.z, rad: 60 }); ouvrirRapport(a); });
+      li.addEventListener('keydown', (e) => { if (e.key === 'Enter') li.click(); });
+      $ag.append(li);
+    });
+  }
+  A.forEach((a, k) => {
+    const li = $ag.children[k]; li.className = a.pos ? 'op' : a.etat === 'repos' ? '' : 'marche';
+    li.querySelector('small').textContent = `${a.paire} · ${a.pos ? 'en opération' : a.etat === 'repos' ? 'au repos' : 'se déplace'}`;
+    const v = a.pos ? pnlDe(a) : null, b = li.querySelector('b'); b.textContent = v === null ? '' : fmt(v); b.className = 'mono ' + (v === null ? '' : v >= 0 ? 'up' : 'down');
+  });
+  const op = A.filter((a) => a.pos).length; $('#nOp').textContent = op; $('#nRep').textContent = A.length - op; $('#agTot').textContent = A.length;
+}
+function majJournal() {
+  const ul = $('#log'); ul.innerHTML = '';
+  journal.forEach((j) => { const li = document.createElement('li'); const t = document.createElement('time'); t.textContent = j.h; const s = document.createElement('span'); s.textContent = j.txt; if (j.cls) s.className = j.cls; li.append(t, s); ul.append(li); });
+}
+$('#floors').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b && +b.dataset.f !== S.etage) lancerEtage(+b.dataset.f); });
+$('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; S.mode = b.dataset.m; document.querySelectorAll('#mode button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
+
+// --- Simulation : un agent se lève quand sa stratégie a un signal, s'assoit, trade, puis retourne au salon
+function tickSim() {
+  Object.values(P).forEach(pasPrix);
+  A.forEach((a) => {
+    if (a.etat === 'repos' && (a.attente -= 1) <= 0) {
+      const libre = postes.filter((p) => !p.agent); if (!libre.length) { a.attente = 5; return; }
+      a.poste = libre[Math.floor(Math.random() * libre.length)]; a.poste.agent = a; a.etat = 'aller';
+      log(`${a.setup} · signal sur ${a.paire}, va à son poste`);
+    } else if (a.pos) {
+      const p = P[a.paire], d = (p.px - a.pos.entree) * a.pos.sens;
+      if (d >= a.pos.tp || d <= -a.pos.sl || Math.random() < .004) {
+        const v = pnlDe(a); clos += v; courbe.push(clos); if (courbe.length > 200) courbe.shift();
+        log(`${a.setup} · ${a.paire} clôturé ${d >= a.pos.tp ? '(objectif)' : d <= -a.pos.sl ? '(stop)' : '(manuel)'} ${fmt(v)}`, v >= 0 ? 'up' : 'down');
+        a.trades.push({ h: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), sens: a.pos.sens, entree: a.pos.entree, sortie: p.px, pnl: v, raison: d >= a.pos.tp ? 'objectif' : d <= -a.pos.sl ? 'stop' : 'manuelle' });
+        a.pos = null; a.etat = 'retour';
+      }
+    }
+  });
+  majListe();
+}
+function asseoir(a) {
+  const p = P[a.paire]; a.etat = 'poste';
+  a.pos = { sens: Math.random() < .5 ? 1 : -1, entree: p.px, lots: [.5, 1, 1, 2][Math.floor(Math.random() * 4)] * (p.val > 1000 ? .5 : 1), tp: p.vol * (14 + Math.random() * 10), sl: p.vol * (9 + Math.random() * 6) };
+  a.poste.s.material.opacity = 1;
+  log(`${a.setup} · ${a.pos.sens > 0 ? 'achat' : 'vente'} ${a.paire} à ${p.px.toFixed(p.dec)}`);
+}
+
+// --- Caméra
+const camS = { th: .62, ph: .92, rad: 120, tx: innerWidth < 860 ? 2 : 8, tz: 2 }, camT = { ...camS };
+let drag = null, pinch = 0; const pts = new Map();
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); });
+cv.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) camT.rad = Math.min(220, Math.max(35, camT.rad * pinch / d)); pinch = d; return; }
+  if (!drag) return; camT.th -= (e.clientX - drag[0]) * .005; camT.ph = Math.min(1.3, Math.max(.35, camT.ph - (e.clientY - drag[1]) * .004)); drag = [e.clientX, e.clientY];
+});
+const up = (e) => { pts.delete(e.pointerId); pinch = 0; drag = pts.size ? [...pts.values()][0] : null; cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); camT.rad = Math.min(220, Math.max(35, camT.rad * (1 + e.deltaY * .001))); }, { passive: false });
+cv.addEventListener('dblclick', () => Object.assign(camT, { tx: innerWidth < 860 ? 2 : 8, tz: 2, rad: base() }));
+const base = () => innerWidth < 860 ? 170 : 120;
+
+function resize() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camT.rad = base(); }
+addEventListener('resize', resize);
+
+// --- Boucle
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last = performance.now(), acc = 0, acc2 = 0;
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt; acc2 += dt;
+  if (acc > .6) { acc = 0; tickSim(); }
+  A.forEach((a, k) => {
+    const g = a.g, cible = a.etat === 'aller' || a.etat === 'poste' ? { x: a.poste.x, z: a.poste.z + 2 } : a.spot;
+    const dx = cible.x - g.position.x, dz = cible.z - g.position.z, d = Math.hypot(dx, dz);
+    if (d > .15) { const v = Math.min(d, dt * 7); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); g.position.y = calme ? 0 : Math.abs(Math.sin(now / 90 + k)) * .25; }
+    else {
+      g.position.y = 0;
+      if (a.etat === 'aller') asseoir(a);
+      else if (a.etat === 'retour') { a.etat = 'repos'; a.attente = 6 + Math.random() * 20; if (a.poste) { a.poste.agent = null; a.poste.s.material.opacity = 0; a.poste = null; } }
+      if (a.etat === 'poste') g.rotation.y = Math.PI;
+      else if (a.etat === 'repos' && !calme) g.rotation.y += Math.sin(now / 1500 + k) * .003;
+    }
+  });
+  if (acc2 > .5) {
+    acc2 = 0;
+    postes.forEach((p) => { const a = p.agent; if (a && a.pos) dessinerEtiquette(p, a); p.ecrans.forEach((t, k) => dessinerEcran(t, P[a ? a.paire : ETAGES[S.etage].paires[(postes.indexOf(p) + k) % 4][0]], a && a.pos ? a.pos.sens : 0)); });
+    const { ouv, tot } = dessinerMur(); majHorloges();
+    const v = S.mode === 'clos' ? clos : S.mode === 'ouv' ? ouv : tot;
+    $('#big').textContent = fmt(v); $('#big').classList.toggle('neg', v < 0);
+    $('#bigLbl').textContent = { clos: "CLÔTURÉS AUJOURD'HUI", ouv: 'POSITIONS OUVERTES', tous: 'CLÔTURÉS + OUVERTS' }[S.mode];
+    $('#clk').textContent = new Date().toLocaleTimeString('fr-FR');
+  }
+  if (!drag && !calme) camT.th += dt * .015;
+  for (const k of ['th', 'ph', 'rad', 'tx', 'tz']) camS[k] += (camT[k] - camS[k]) * .06;
+  cam.position.set(camS.tx + camS.rad * Math.sin(camS.ph) * Math.sin(camS.th), camS.rad * Math.cos(camS.ph), camS.tz + camS.rad * Math.sin(camS.ph) * Math.cos(camS.th));
+  cam.lookAt(camS.tx, 1, camS.tz);
+  R.render(scene, cam);
+  requestAnimationFrame(loop);
+}
+
+// --- Rapport détaillé de chaque bot (style « Bilan OPR »), construit à partir de la simulation
+const HREF = [{ nom: 'Ouverture de Londres', tz: 'Europe/London', h: 8, m: 0 }, { nom: 'Ouverture de Wall Street', tz: 'America/New_York', h: 9, m: 30 }];
+const SESSIONS = [['Ouverture de Tokyo', 'Asia/Tokyo', 9, 0], ['Ouverture de Londres', 'Europe/London', 8, 0], ['Ouverture de Wall Street', 'America/New_York', 9, 30], ['Clôture de Wall Street', 'America/New_York', 16, 0]];
+function versReunion(tz, h, m) {
+  const now = new Date();
+  const ms = (zone) => { const o = {}; new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(now).forEach((p) => { o[p.type] = p.value; }); return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour, +o.minute); };
+  const t = (((h * 60 + m + (ms('Indian/Reunion') - ms(tz)) / 60000) % 1440) + 1440) % 1440;
+  return { txt: `${String(Math.floor(t / 60)).padStart(2, '0')}h${String(t % 60).padStart(2, '0')}`, min: t };
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
+const prix = (v, d) => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// scénario type en 10 bougies de 15 min (unités 0 à 100), version vente ; l'achat est son miroir
+const SC_VENTE = [[82, 92, 45, 52], [52, 60, 47, 58], [58, 62, 50, 52], [50, 52, 28, 34], [34, 44, 30, 42], [42, 48, 38, 40], [40, 41, 26, 29], [29, 33, 24, 26], [26, 27, 14, 17], [17, 19, 8, 11]];
+function scenario(a, sens, ref) {
+  const p = P[a.paire], d = p.dec, haut = 92, bas = 45, U = sens < 0 ? SC_VENTE : SC_VENTE.map((c) => c.map((v) => 100 - v)).map(([o, h, l, c]) => [o, l, h, c]);
+  const rH = p.px + p.vol * 9, rB = p.px - p.vol * 9, rh = sens < 0 ? haut : 100 - bas, rb = sens < 0 ? bas : 100 - haut;
+  const val = (u) => rB + (u - rb) / (rh - rb) * (rH - rB);
+  const entree = sens < 0 ? 40 : 60, stop = sens < 0 ? 48 : 52, R = Math.abs(entree - stop), tp1 = entree + sens * R, tp2 = entree + sens * 2 * R;
+  const W = 760, H = 300, X = (i) => 60 + i * 58, Y = (u) => 270 - u * 2.4;
+  const niv = (u, lab, col, dash) => `<line x1="${X(5) - 26}" x2="${X(9) + 30}" y1="${Y(u)}" y2="${Y(u)}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="6 5"' : ''}/><text x="${X(9) + 38}" y="${Y(u) + 4}" fill="${col}" class="rp-m">${lab} · ${prix(val(u), d)}</text>`;
+  const bougies = U.map(([o, h, l, c], i) => { const up = c > o, col = up ? '#159a6c' : '#d64545'; return `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}" stroke-width="2"/><rect x="${X(i) - 14}" y="${Y(Math.max(o, c))}" width="28" height="${Math.max(3, Math.abs(Y(o) - Y(c)))}" fill="${col}" rx="2"/>`; }).join('');
+  const heures = U.map((_, i) => { const t = (ref.min + i * 15) % 1440; return `<text x="${X(i)}" y="296" text-anchor="middle" class="rp-m" fill="#4b5675">${String(Math.floor(t / 60)).padStart(2, '0')}h${String(t % 60).padStart(2, '0')}</text>`; }).join('');
+  return `<svg viewBox="0 0 ${W + 110} 305" role="img" aria-label="Scénario ${sens < 0 ? 'de vente' : "d'achat"} : cassure du rectangle, pullback puis continuation">
+    <rect x="${X(0) - 24}" y="${Y(rh)}" width="${X(9) - X(0) + 48}" height="${Y(rb) - Y(rh)}" fill="#dbe6fb" stroke="#2f62d9" stroke-width="2" stroke-dasharray="7 5" rx="4"/>
+    <text x="${X(0) - 22}" y="${Y(rh) - 8}" fill="#2f62d9" class="rp-m">Haut ${prix(val(rh), d)}</text><text x="${X(0) - 22}" y="${Y(rb) + 18}" fill="#2f62d9" class="rp-m">Bas ${prix(val(rb), d)}</text>
+    ${bougies}
+    ${niv(stop, 'Stop', '#d64545')}${niv(entree, 'Entrée', '#141a2e')}${niv(tp1, 'TP1 · 1R', '#159a6c', true)}${niv(tp2, 'TP2 · 2R', '#159a6c')}
+    <circle cx="${X(5)}" cy="${Y(entree)}" r="5" fill="#141a2e" stroke="#fff" stroke-width="2"/>
+    <text x="${X(3)}" y="${Y(sens < 0 ? 22 : 78)}" text-anchor="middle" class="rp-m" fill="#141a2e">Cassure</text>
+    <text x="${X(5)}" y="${Y(sens < 0 ? 58 : 42) - 6}" text-anchor="middle" class="rp-m" fill="#141a2e">Pullback</text>
+    ${heures}</svg>`;
+  // valeurs utiles au texte
+}
+function niveaux(a, sens) {
+  const p = P[a.paire], rH = p.px + p.vol * 9, rB = p.px - p.vol * 9, u = (x) => rB + (x - (sens < 0 ? 45 : 8)) / 47 * (rH - rB);
+  const e = sens < 0 ? 40 : 60, s = sens < 0 ? 48 : 52, R = Math.abs(e - s);
+  return { haut: rH, bas: rB, entree: u(e), stop: u(s), tp1: u(e + sens * R), tp2: u(e + sens * 2 * R) };
+}
+function ouvrirRapport(a) {
+  const E = ETAGES[S.etage], p = P[a.paire], d = p.dec, ref = versReunion(HREF[S.etage].tz, HREF[S.etage].h, HREF[S.etage].m);
+  const pente = (p.px - p.hist[Math.max(0, p.hist.length - 30)]) / p.vol, sens = pente < -1.5 ? -1 : pente > 1.5 ? 1 : (pente < 0 ? -1 : 1), net = Math.abs(pente) > 1.5;
+  const varJ = (p.px / p.ouv - 1) * 100, hi = Math.max(...p.journee), lo = Math.min(...p.journee), atr = (hi - lo) / p.vol;
+  const vola = atr > 60 ? 'forte' : atr > 30 ? 'moyenne' : 'faible';
+  const tr = a.trades, gains = tr.filter((t) => t.pnl > 0), res = tr.reduce((s, t) => s + t.pnl, 0);
+  const N = niveaux(a, sens), dirTxt = sens < 0 ? 'vente' : 'achat', autre = sens < 0 ? 'achat' : 'vente';
+  const pill = `${dirTxt}${net ? '' : ' prudente'} sur cassure du ${sens < 0 ? 'bas' : 'haut'}, plan B ${autre}`;
+  const maj = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Indian/Reunion', hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  const date = new Date().toLocaleDateString('fr-FR', { timeZone: 'Indian/Reunion', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const memePaire = A.filter((b) => b !== a && b.paire === a.paire).map((b) => b.setup);
+  const tuiles = Object.entries(P).map(([n, q]) => { const v = (q.px / q.ouv - 1) * 100; return `<div class="rp-t"><small>${esc(n)}</small><b class="${Math.abs(v) < .01 ? '' : v > 0 ? 'rp-up' : 'rp-down'}">${pct(v)}</b><span>${prix(q.px, q.dec)}</span></div>`; }).join('')
+    + `<div class="rp-t"><small>VOLATILITÉ ${esc(a.paire)}</small><b>${vola}</b><span>amplitude ${prix(hi - lo, d)}</span></div>`;
+  const cal = SESSIONS.map(([nom, tz, h, m]) => { const r = versReunion(tz, h, m); const estRef = nom === HREF[S.etage].nom; return { r, html: `<tr${estRef ? ' class="rp-ref"' : ''}><td>Aujourd'hui</td><td class="rp-m">${r.txt}</td><td>${esc(nom)}${estRef ? ' : ta bougie de référence' : ''}</td><td><span class="rp-tag ${estRef ? 'ref' : 'moy'}">${estRef ? 'Référence' : 'Moyen'}</span></td></tr>` }; }).sort((x, y) => x.r.min - y.r.min).map((x) => x.html).join('');
+  const derniers = tr.slice(-6).reverse().map((t) => `<tr><td class="rp-m">${esc(t.h)}</td><td>${t.sens > 0 ? 'Achat' : 'Vente'}</td><td class="rp-m">${prix(t.entree, d)} → ${prix(t.sortie, d)}</td><td>${esc(t.raison)}</td><td class="rp-m ${t.pnl >= 0 ? 'rp-up' : 'rp-down'}">${fmt(t.pnl)}</td></tr>`).join('');
+  const html = `
+  <div class="rp-head"><div class="rp-in">
+    <div class="rp-kick">${esc(date)} · ${esc(E.nom)} · mis à jour ${maj} La Réunion</div>
+    <h2>Bilan ${esc(a.setup)} · ${esc(a.paire)}</h2>
+    <div class="rp-pills"><span class="rp-pill"><i style="background:${sens < 0 ? '#ff7b7b' : '#5fe0a2'}"></i>${esc(a.paire)} : ${esc(pill)}</span><span class="rp-pill">Bougie de référence : ${ref.txt}</span>${a.pos ? `<span class="rp-pill"><i style="background:#ffd21f"></i>Position ouverte : ${a.pos.sens > 0 ? 'achat' : 'vente'} à ${prix(a.pos.entree, d)}, ${fmt(pnlDe(a))}</span>` : ''}</div>
+  </div><button class="rp-x" type="button" aria-label="Fermer le rapport">✕</button></div>
+  <div class="rp-in rp-body">
+    <div class="rp-alerte"><h3>${net ? `Biais ${dirTxt} net sur ${esc(a.paire)}` : `Pas de biais clair sur ${esc(a.paire)}`}</h3>
+      <p>Ta bougie de <b>${ref.txt}</b> (${esc(HREF[S.etage].nom.charAt(0).toLowerCase() + HREF[S.etage].nom.slice(1))}) reste la référence. Depuis le début de la séance, ${esc(a.paire)} fait <b>${pct(varJ)}</b> et la volatilité est <b>${vola}</b>. ${net ? `Le prix ${sens < 0 ? 'baisse' : 'monte'} nettement sur les 30 derniers ticks : la cassure ${sens < 0 ? 'du bas' : 'du haut'} est le scénario principal.` : `Le prix hésite : attends que le marché choisisse, et ne prends que la cassure la plus nette.`} Aujourd'hui le bot a fait <b>${tr.length} trade${tr.length > 1 ? 's' : ''}</b> pour <b>${fmt(res)}</b>.</p></div>
+    <h3 class="rp-h">Le marché</h3><div class="rp-tiles">${tuiles}</div>
+    <p class="rp-note">Cours simulés depuis l'ouverture de la séance de simulation. Ce ne sont pas les cours réels : vérifie toujours sur ton broker.</p>
+    <ul class="rp-list">
+      <li><b>${esc(a.paire)} :</b> plus haut ${prix(hi, d)}, plus bas ${prix(lo, d)}, dernier ${prix(p.px, d)}.</li>
+      <li><b>Le bot :</b> ${tr.length ? `${gains.length}/${tr.length} trades gagnants (${Math.round(gains.length / tr.length * 100)} %), résultat ${fmt(res)}.` : "pas encore de trade clôturé aujourd'hui."}</li>
+      <li><b>Même paire :</b> ${memePaire.length ? esc(memePaire.join(', ')) + ' tradent aussi ' + esc(a.paire) + ' : attention à ne pas doubler ton risque.' : 'aucun autre bot sur cette paire.'}</li>
+    </ul>
+    <h3 class="rp-h">Calendrier</h3>
+    <div class="rp-tab"><table><thead><tr><th>Jour</th><th>Heure Réunion</th><th>Événement</th><th>Impact</th></tr></thead><tbody>${cal}</tbody></table></div>
+    <p class="rp-note">Les annonces économiques (Fed, inflation, emploi) ne sont pas incluses : la page n'a pas accès aux actualités. Vérifie le calendrier économique avant de trader.</p>
+    <h3 class="rp-h">Scénario idéal</h3>
+    <p>Schéma en bougies de 15 minutes. Les niveaux sont calculés autour du cours simulé ; les vrais dépendent du rectangle que tu traceras à ${ref.txt}.</p>
+    <div class="rp-card"><div class="rp-card-h"><b>${esc(a.paire)} : cassure du ${sens < 0 ? 'bas' : 'haut'}, pullback, continuation</b><span class="rp-tag ${sens < 0 ? 'vente' : 'achat'}">${dirTxt.toUpperCase()}${net ? '' : ' PRUDENTE'}</span></div>
+      <div class="rp-svg">${scenario(a, sens, ref)}</div>
+      <ol class="rp-steps">
+        <li>${esc(a.paire)} fait ${pct(varJ)} sur la séance et ${net ? (sens < 0 ? 'recule' : 'progresse') + ' encore sur les derniers ticks' : 'hésite sur les derniers ticks'}. Une bougie clôture ${sens < 0 ? '<b>sous le bas</b>' : '<b>au-dessus du haut</b>'} du rectangle (${prix(sens < 0 ? N.bas : N.haut, d)}).</li>
+        <li>Le prix revient toucher ${sens < 0 ? 'le bas par en dessous' : 'le haut par au-dessus'} (pullback) et laisse une mèche de rejet. Tu ${sens < 0 ? 'vends' : 'achètes'} à la clôture de cette bougie, vers ${prix(N.entree, d)}.</li>
+        <li>Stop ${sens < 0 ? 'au-dessus' : 'en dessous'} du pullback (${prix(N.stop, d)}). TP1 à 1R (${prix(N.tp1, d)}) : tu sécurises la moitié et tu remontes le stop à l'entrée. TP2 à 2R (${prix(N.tp2, d)}).</li>
+        <li>${vola === 'forte' ? 'Volatilité forte : réduis la taille de position pour garder le même risque en dollars.' : net ? 'Sécurise bien à TP1 : les mouvements peuvent s’essouffler vite.' : 'Signal partagé : si la cassure n’est pas nette, ne trade pas ce bot aujourd’hui.'}</li>
+      </ol>
+      <div class="rp-planb"><b>Plan B, ${autre} :</b> si une bougie clôture ${sens < 0 ? 'au-dessus du haut' : 'sous le bas'} du rectangle, attends le pullback, puis ${sens < 0 ? 'achète' : 'vends'}. Stop ${sens < 0 ? 'sous' : 'au-dessus du'} pullback, TP1 à 1R, TP2 à 2R.${net ? '' : ' Ce scénario a autant de chances que le principal.'}</div>
+    </div>
+    <h3 class="rp-h">Derniers trades du bot</h3>
+    ${derniers ? `<div class="rp-tab"><table><thead><tr><th>Heure</th><th>Sens</th><th>Entrée → sortie</th><th>Sortie</th><th>Résultat</th></tr></thead><tbody>${derniers}</tbody></table></div>` : '<p>Aucun trade clôturé pour l’instant.</p>'}
+    <p class="rp-note">Rapport généré par la simulation : cours, trades et résultats fictifs, argent fictif. Ce n'est pas un conseil financier.</p>
+  </div>`;
+  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html;
+  dlg.querySelector('.rp-x').onclick = () => fermerRapport();
+  dlg.hidden = false; dlg.querySelector('.rp-doc').scrollTop = 0; dlg.querySelector('.rp-x').focus();
+}
+function fermerRapport() { $('#rapport').hidden = true; }
+addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerRapport(); });
+$('#rapport').addEventListener('click', (e) => { if (e.target.id === 'rapport') fermerRapport(); });
+
+// clic sur un personnage dans la 3D : son rapport
+const ray = new THREE.Raycaster(); let downAt = null;
+cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
+  const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
+  if (hit) { const a = A.find((x) => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; }); if (a) ouvrirRapport(a); }
+});
+resize(); camS.rad = camT.rad;
+lancerEtage(0);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
