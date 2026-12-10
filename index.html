@@ -40,7 +40,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   <span class="sp"></span>
   <div class="floors" id="floors">
     <button class="floor" data-f="0" type="button" aria-pressed="true"><span class="n">01</span><span><b>Opérations MT5</b><small>Forex · EUR/USD, USD/CAD, USD/JPY</small></span></button>
-    <button class="floor" data-f="1" type="button" aria-pressed="false"><span class="n">02</span><span><b>Indices et or</b><small>US30 · NAS100 · XAU/USD</small></span></button>
+    <button class="floor" data-f="1" type="button" aria-pressed="false"><span class="n">02</span><span><b>Indices et or</b><small>US30 · US100 · GER40 · XAU/USD</small></span></button>
   </div>
 </header>
 
@@ -259,9 +259,23 @@ function bonhomme(col) {
   box(.18, .18, .05, M(0x111111), -.35, 3.05, .66, g); box(.18, .18, .05, M(0x111111), .35, 3.05, .66, g);
   scene.add(g); return g;
 }
+// badge « $ US30 » au-dessus de la tête de chaque agent, couleur selon l'actif
+const COUL_ACTIF = { EURUSD: '#7cc4ff', USDCAD: '#ff8a65', USDJPY: '#ff5d8f', GBPUSD: '#b48cff', US30: '#3ddc84', US100: '#4fa3ff', XAUUSD: '#ffd21f', GER40: '#ff9f1a' };
+const badges = {};
+function badge(paire) {
+  if (!badges[paire]) {
+    const t = toile(256, 96), g = t.g, col = COUL_ACTIF[paire] || '#ffffff';
+    g.fillStyle = 'rgba(10,10,14,.9)'; rr(g, 4, 8, 248, 80, 40); g.fill(); g.lineWidth = 6; g.strokeStyle = col; g.stroke();
+    g.fillStyle = col; g.font = '700 46px JetBrains Mono, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let txt = '$ ' + paire, fs = 46; while (g.measureText(txt).width > 220 && fs > 26) { fs -= 2; g.font = `700 ${fs}px JetBrains Mono, monospace`; }
+    g.fillText(txt, 128, 50); t.t.needsUpdate = true; badges[paire] = t.t;
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badges[paire], transparent: true, depthWrite: false, depthTest: false }));
+  s.scale.set(3.6, 3.6 * 96 / 256, 1); s.position.set(0, 5, 0); s.renderOrder = 5; return s;
+}
 const ETAGES = [
   { nom: 'Opérations MT5', paires: [['EURUSD', 1.0842, .00012, 1e5, 4], ['USDCAD', 1.3615, .00014, 73000, 4], ['USDJPY', 151.42, .018, 660, 2], ['GBPUSD', 1.2688, .00015, 1e5, 4]], setups: ['Setup 3.1', 'Setup 3.2', 'Setup 3.3', 'Setup 3.4', 'Cassure H1', 'Retour M30', 'Confluence H4', 'Range Asie', 'Londres open', 'NY open', 'Tendance D1', 'Scalp M15', 'Moyenne 50', 'RSI 30/70'] },
-  { nom: 'Indices et or', paires: [['US30', 38950, 9, 1, 0], ['NAS100', 17620, 6, 1, 1], ['XAUUSD', 2318.4, .6, 100, 2], ['GER40', 18210, 5, 1.08, 1]], setups: ['Gap NY', 'Cassure 9h30', 'Or tendance', 'Pullback EMA', 'Ouverture DAX', 'VWAP', 'Range 1h', 'Momentum', 'Fade extrêmes', 'Breakout news', 'Swing D1', 'Scalp 5 min', 'ATR stop', 'Retest'] },
+  { nom: 'Indices et or', paires: [['US30', 38950, 9, 1, 0], ['US100', 17620, 6, 1, 1], ['XAUUSD', 2318.4, .6, 100, 2], ['GER40', 18210, 5, 1.08, 1]], setups: ['Gap NY', 'Cassure 9h30', 'Or tendance', 'Pullback EMA', 'Ouverture DAX', 'VWAP', 'Range 1h', 'Momentum', 'Fade extrêmes', 'Breakout news', 'Swing D1', 'Scalp 5 min', 'ATR stop', 'Retest'] },
 ];
 const S = { etage: 0, mode: 'clos', mini: 0 };
 let A = [], P = {}, clos = 0, courbe = [], journal = [];
@@ -273,9 +287,10 @@ function lancerEtage(i) {
   clos = 0; courbe = [0]; journal = [];
   A = E.setups.map((setup, k) => {
     const g = bonhomme(COULEURS[k % COULEURS.length]);
+    const paire = E.paires[k % E.paires.length][0]; g.add(badge(paire));
     const spot = { x: salon.x + (k % 4) * 2.6 - 4, z: salon.z + Math.floor(k / 4) * 3 - 3 };
     g.position.set(spot.x, 0, spot.z); g.rotation.y = Math.random() * 6;
-    return { g, setup, paire: E.paires[k % E.paires.length][0], etat: 'repos', spot, poste: null, pos: null, pnl: 0, trades: [], attente: 2 + Math.random() * 12 };
+    return { g, setup, paire, etat: 'repos', spot, poste: null, pos: null, pnl: 0, trades: [], attente: 2 + Math.random() * 12 };
   });
   document.querySelectorAll('.floor').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.f === i)));
   log(`Étage ${String(i + 1).padStart(2, '0')} · ${E.nom} : ${A.length} agents arrivés au bureau`);
