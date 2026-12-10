@@ -1,0 +1,49 @@
+name: Alertes Telegram
+
+# Du lundi au vendredi, toutes les 15 minutes de 13h00 à 20h45 UTC, soit 17h00 à 00h45 à La Réunion.
+# GitHub peut retarder une exécution programmée de quelques minutes quand ses serveurs sont chargés.
+on:
+  schedule:
+    - cron: '*/15 13-20 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Envoyer un message de test et le check-up maintenant'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alertes
+  cancel-in-progress: false
+
+jobs:
+  alertes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrouver les alertes déjà envoyées
+        uses: actions/cache/restore@v4
+        with:
+          path: alertes/etat.json
+          key: alertes-etat-${{ github.run_id }}
+          restore-keys: alertes-etat-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Analyser et envoyer les alertes
+        run: node alertes/alertes.js
+        env:
+          TWELVE_DATA_KEY: ${{ secrets.TWELVE_DATA_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST: ${{ inputs.test }}
+      - name: Garder la liste des alertes envoyées
+        if: always() && hashFiles('alertes/etat.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: alertes/etat.json
+          key: alertes-etat-${{ github.run_id }}

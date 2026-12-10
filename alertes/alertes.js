@@ -1,0 +1,98 @@
+// Alertes Telegram du bureau de trading, lancées par GitHub Actions toutes les 15 min pendant la séance.
+// Applique les règles de Kendji (OPR de 18h30, tendances H4/H1/M15) aux vrais cours de Twelve Data
+// et envoie un message à chaque nouvel événement. Ce que disent les règles, jamais un conseil.
+const fs = require('fs');
+const path = require('path');
+const M = require('../backtest/moteur.js');
+const A = require('../backtest/checkup-moteur.js');
+
+const ACTIFS = [
+  { cle: 'US30', nom: 'US30', symbole: 'DIA', opr: true, dec: 2, suivi: 'ETF DIA' },
+  { cle: 'US100', nom: 'US100', symbole: 'QQQ', opr: true, dec: 2, suivi: 'ETF QQQ' },
+  { cle: 'EURUSD', nom: 'EUR/USD', symbole: 'EUR/USD', opr: false, dec: 5 },
+  { cle: 'USDCAD', nom: 'USD/CAD', symbole: 'USD/CAD', opr: false, dec: 5 },
+  { cle: 'USDJPY', nom: 'USD/JPY', symbole: 'USD/JPY', opr: false, dec: 3 },
+];
+const CHECKUP = 17 * 60 + 45;
+const FICHIER_ETAT = path.join(__dirname, 'etat.json');
+
+const nb = (x, d) => x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (x) => `${x >= 0 ? '+' : '−'}${nb(Math.abs(x) * 100, 2)} %`;
+const fleche = (t) => (t.sens > 0 ? '↗' : t.sens < 0 ? '↘' : '→');
+
+// Événements nouveaux pour un actif OPR, à partir de ses bougies du jour. `deja` = clés déjà envoyées.
+function evenementsOPR(a, bars, date, deja) {
+  const o = A.opr(bars, date), conf = A.confluence(bars), out = [], d = a.dec;
+  const ajoute = (cle, texte) => { const k = `${date}:${a.cle}:${cle}`; if (!deja.has(k)) out.push({ cle: k, texte }); };
+  if (!o.rect) return out;
+  ajoute('rect', `📐 <b>${a.nom}</b> · rectangle de 18h30 tracé : ${nb(o.rect.bas, d)} – ${nb(o.rect.haut, d)} (${a.suivi}). Attends une clôture en dehors.`);
+  if (o.cassure) ajoute(`cassure:${o.cassure.sens}`, `⚡ <b>${a.nom}</b> · ${o.planB ? 'plan B : ' : ''}cassure du ${o.cassure.sens > 0 ? 'haut' : 'bas'} à ${o.cassure.heure}. Attends le retour sur le bord avec une bougie de rejet.`);
+  if (o.phase === 'rien') ajoute('rien', `⚪ <b>${a.nom}</b> · ${o.texte}`);
+  if (o.signal) {
+    const s = o.signal, v = A.verdict({ conf, oprRes: { ...o, signal: { ...s, termine: false } } });
+    const rel = (p) => pct((p - s.entree) / s.entree);
+    ajoute('signal', [
+      `${v.niveau === 'vert' ? '🟢' : '🟠'} <b>${a.nom}</b> · signal ${s.sens > 0 ? 'd’ACHAT' : 'de VENTE'} selon tes règles OPR (${s.heure})`,
+      `Entrée ${nb(s.entree, d)} · Stop ${nb(s.stop, d)} (${rel(s.stop)})`,
+      `TP1 1R ${nb(s.tp1, d)} (${rel(s.tp1)}) · TP2 2R ${nb(s.tp2, d)} (${rel(s.tp2)})`,
+      `Prix de l’${a.suivi} : reporte les écarts en % sur ton MT5.`,
+      v.niveau === 'vert' ? '✅ Dans le sens de la tendance H1.' : '⚠️ Contre la tendance H1 ou H4 : prudence.',
+      'Vérifie sur ton MT5 avant d’agir. Pas un conseil financier.',
+    ].join('\n'));
+    s.suite.forEach((e) => ajoute(`suite:${e.type}`, `${e.type.startsWith('objectif') ? '🎯' : '🛑'} <b>${a.nom}</b> · ${e.type} touché à ${e.heure} (${e.r >= 0 ? '+' : ''}${nb(e.r, 2)} R).`));
+  }
+  return out;
+}
+
+// Résumé du check-up de 17h45 : tendances, repères d'hier, rappel des horaires
+function resumeCheckup(donnees, date) {
+  const lignes = [`🕠 <b>Check-up de 17h45</b> · ${date.split('-').reverse().join('/')}`];
+  for (const a of ACTIFS) {
+    const d = donnees[a.cle];
+    if (!d || d.erreur) { lignes.push(`• ${a.nom} : ${d ? d.erreur : 'non chargé'}`); continue; }
+    const c = A.confluence(d.bars), ve = A.veille(d.bars), vol = A.atr(d.bars);
+    lignes.push(`• <b>${a.nom}</b> H4 ${fleche(c.H4)} H1 ${fleche(c.H1)} M15 ${fleche(c.M15)}${c.alignees ? ` · confluence ${c.dir > 0 ? 'haussière' : 'baissière'} 3/3` : ''}`
+      + `${ve ? ` · hier ${nb(ve.bas, a.dec)}–${nb(ve.haut, a.dec)}` : ''}${vol && vol.ratio > 1.3 ? ' · volatilité forte' : ''}`);
+  }
+  lignes.push('Bougie de référence à 18h30, rectangle tracé à 18h45. Pense au calendrier économique.');
+  return lignes.join('\n');
+}
+
+async function chargerActif(a, cle) {
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(a.symbole)}&interval=15min&outputsize=900&timezone=UTC&apikey=${encodeURIComponent(cle)}`;
+  try { return { bars: A.lireTwelveData(await (await fetch(url)).json()) }; } catch (e) { return { erreur: e.message.slice(0, 120) }; }
+}
+
+async function envoyer(texte) {
+  const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_TOKEN}/sendMessage`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, text: texte, parse_mode: 'HTML', disable_web_page_preview: true }),
+  });
+  const j = await r.json(); if (!j.ok) throw new Error(`Telegram a refusé le message : ${j.description}`);
+}
+
+async function principal() {
+  for (const v of ['TWELVE_DATA_KEY', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT_ID']) if (!process.env[v]) throw new Error(`Secret manquant dans GitHub : ${v}`);
+  const maintenant = M.heureLocale(Math.floor(Date.now() / 1000)), date = maintenant.date;
+  let etat = { envoyes: [] }; try { etat = JSON.parse(fs.readFileSync(FICHIER_ETAT, 'utf8')); } catch { /* première exécution */ }
+  const deja = new Set(etat.envoyes.filter((k) => k.startsWith(date)));
+  const test = process.env.TEST === 'true';
+
+  const donnees = {};
+  for (const [i, a] of ACTIFS.entries()) { donnees[a.cle] = await chargerActif(a, process.env.TWELVE_DATA_KEY); if (i < ACTIFS.length - 1) await new Promise((r) => setTimeout(r, 1500)); }
+
+  const messages = [];
+  if (test) messages.push({ cle: null, texte: '✅ <b>Alertes du bureau de trading branchées.</b> Tu recevras le check-up à 17h45 puis les étapes de l’OPR (rectangle, cassure, signal, TP et stop), du lundi au vendredi.' });
+  if ((maintenant.min >= CHECKUP && !deja.has(`${date}:checkup`)) || test) messages.push({ cle: test ? null : `${date}:checkup`, texte: resumeCheckup(donnees, date) });
+  for (const a of ACTIFS.filter((x) => x.opr)) {
+    const d = donnees[a.cle]; if (!d.bars || !d.bars.length) continue;
+    if (M.heureLocale(d.bars[d.bars.length - 1][0]).date !== date) continue; // marché pas encore ouvert aujourd'hui
+    messages.push(...evenementsOPR(a, d.bars, date, deja));
+  }
+  for (const m of messages) { await envoyer(m.texte); if (m.cle) deja.add(m.cle); }
+  fs.writeFileSync(FICHIER_ETAT, JSON.stringify({ envoyes: [...deja] }));
+  console.log(`${date} ${M.texteHeure(maintenant.min)} : ${messages.length} message(s) envoyé(s).`);
+}
+
+if (require.main === module) principal().catch((e) => { console.error(e.message); process.exit(1); });
+module.exports = { evenementsOPR, resumeCheckup, ACTIFS, principal };

@@ -25,3 +25,10 @@ Bouton « Salle d'analyse » (ou adresse `#analyse`) : le check-up de 17h45 sur 
 - Par actif : tendance H4 / H1 / M15 (clôture et moyennes mobiles 20/50), OPR du jour (rectangle 18h30, cassure, plan B, pullback avec rejet, stop, TP1 1R, TP2 2R), repères de la veille, volatilité, et fiabilité (règles OPR rejouées sur l'historique + journal de la salle de backtest).
 - Conversion des niveaux vers les prix MT5 en tapant le prix actuel de l'indice.
 - Tests : `node --test tests/checkup.test.js`
+
+## Alertes Telegram
+
+Tâche GitHub Actions (`.github/workflows/alertes.yml`) lancée du lundi au vendredi toutes les 15 min, de 17h00 à 00h45 heure de La Réunion. Elle envoie sur Telegram : le check-up de 17h45 (tendances H4/H1/M15, repères d'hier), puis pour US30 et US100 le rectangle de 18h30, la cassure, le signal OPR avec ses niveaux et la suite (TP1, TP2, stop). Chaque alerte n'est envoyée qu'une fois.
+
+Secrets à créer dans Settings > Secrets and variables > Actions : `TWELVE_DATA_KEY`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`. Test : onglet Actions > Alertes Telegram > Run workflow.
+Tests : `node --test tests/alertes.test.js`
