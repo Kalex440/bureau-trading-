@@ -58,6 +58,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 .etat{margin-top:12px;font-size:12px;color:var(--dim)}.etat b{color:var(--ink)}
 .note{position:fixed;left:16px;bottom:12px;z-index:4;font-size:11px;color:var(--dim);max-width:60vw}
 </style>
+<script>{ const t = document.querySelector('.top'), f = () => document.documentElement.style.setProperty('--haut', t.offsetHeight + 'px'); f(); new ResizeObserver(f).observe(t); }</script>
 <button id="montrerHud" class="montrer" type="button" hidden aria-label="Afficher les résultats">☰ Résultats</button>
 <section class="hud" id="hud" aria-label="Résultats du jour">
   <div class="lbl hud-top"><span id="bigLbl">CLÔTURÉS AUJOURD'HUI</span><button class="cacher" id="cacherHud" type="button" aria-label="Cacher les résultats" title="Cacher">✕</button></div>
@@ -107,7 +108,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   #agents{grid-template-columns:1fr 1fr;max-height:140px;overflow:auto}
   .hud{top:150px;left:12px}.big{font-size:32px}
   .floor small{display:none}
-  .floors{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}.floor{flex:none}
+  .floors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
+  .floor{padding:4px 6px;min-height:40px;gap:6px}.floor .n{font-size:14px}.floor b{font-size:12px;line-height:1.15}
+  .hud{top:calc(var(--haut,140px) + 10px)}
   .note{display:none}
 }
 </style>
@@ -752,8 +755,9 @@ const etagesImmeuble = NIVEAUX.map((n, s) => {
   const basic = (c, op = 1) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op }); m.userData.base = op; mats.push(m); return m; };
   const col = new THREE.Color(n.col);
   // dalle et annexe, avec néons de bordure
-  box(FW + 2, 1.2, FD + 2, mat(0x16171c), 0, -.6, 0, c); box(RW + 1, 1.2, RD + 1, mat(0x16171c), RCX, -.6, RCZ, c);
-  box(FW, .05, FD, mat(n.type === 'rdc' ? 0x2a2c35 : 0x3a3a41), 0, .03, 0, c);
+  const sol = (c0) => { const m = mat(c0); m.userData.sol = true; return m; };
+  box(FW + 2, 1.2, FD + 2, sol(0x16171c), 0, -.6, 0, c); box(RW + 1, 1.2, RD + 1, sol(0x16171c), RCX, -.6, RCZ, c);
+  box(FW, .05, FD, sol(n.type === 'rdc' ? 0x2a2c35 : 0x3a3a41), 0, .03, 0, c);
   const nm = basic(col, .9);
   box(FW + 2, .14, .14, nm, 0, .05, BZ0, g); box(FW + 2, .14, .14, nm, 0, .05, BZ1, g); box(.14, .14, FD + 2, nm, BX0, .05, 0, g);
   box(RW + 1, .14, .14, nm, RCX, .05, RZ1 + .5, g); box(.14, .14, RD + 1, nm, RX1 + .5, .05, RCZ, g);
@@ -799,11 +803,15 @@ let vueGlobale = false;
 function majImmeuble(i = S.etage) {
   const actif = i + 1;
   etagesImmeuble.forEach((nv) => {
-    const dessus = nv.slot > actif;
+    const dessus = nv.slot > actif, voisin = nv.slot === actif + 1;
     nv.g.visible = nv.slot !== actif;
-    nv.c.visible = !dessus || vueGlobale;          // au-dessus : seulement le cadre néon, sauf en vue de l'immeuble
-    nv.etiquette.visible = !dessus || vueGlobale;  // pas de grands panneaux devant la caméra
-    nv.nm.opacity = dessus && !vueGlobale ? .3 : .9;
+    // au-dessus de l'étage choisi : maquette en verre (on voit l'étage sans qu'il cache celui du dessous)
+    nv.c.visible = !dessus || voisin || vueGlobale;
+    nv.mats.forEach((m) => { m.opacity = m.userData.base * (dessus && !vueGlobale ? (m.userData.sol ? .12 : .45) : 1); m.depthWrite = !(dessus && !vueGlobale); m.needsUpdate = true; });
+    nv.etiquette.visible = !dessus || voisin || vueGlobale;
+    if (dessus && !vueGlobale) { nv.etiquette.position.set(RX0 + 2, 2.5, RZ1 + 3); nv.etiquette.scale.set(13, 13 * 160 / 1024, 1); }
+    else { nv.etiquette.position.set(0, 2.2, BZ1 + .6); nv.etiquette.scale.set(19.8, 19.8 * 160 / 1024, 1); }
+    nv.nm.opacity = dessus && !vueGlobale && !voisin ? .3 : .9;
   });
   cibleY = -actif * HN; cibleCabine = actif * HN + 1.8;
 }
