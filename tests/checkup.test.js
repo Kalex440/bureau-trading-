@@ -1,7 +1,7 @@
-// Tests du moteur de la salle d'analyse : node --test tests/analyse.test.js
+// Tests du moteur de la salle d'analyse : node --test tests/checkup.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const A = require('../backtest/analyse-moteur.js');
+const A = require('../backtest/checkup-moteur.js');
 
 const T1830 = Date.UTC(2026, 11, 1, 14, 30) / 1000; // 18h30 à La Réunion
 const b = (k, o, h, l, c) => [T1830 + k * 900, o, h, l, c];
