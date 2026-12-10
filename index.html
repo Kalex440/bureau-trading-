@@ -41,6 +41,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   <div class="floors" id="floors">
     <button class="floor" data-f="0" type="button" aria-pressed="true"><span class="n">01</span><span><b>Opérations MT5</b><small>Forex · EUR/USD, USD/CAD, USD/JPY</small></span></button>
     <button class="floor" data-f="1" type="button" aria-pressed="false"><span class="n">02</span><span><b>Indices et or</b><small>US30 · US100 · GER40 · XAU/USD</small></span></button>
+    <button class="floor" id="ouvrirBacktest" type="button"><span class="n">BT</span><span><b>Salle de backtest</b><small>Rejoue de vrais cours · US30 · US100 · MT5</small></span></button>
   </div>
 </header>
 
@@ -1003,5 +1004,8 @@ lancerEtage(0);
 requestAnimationFrame(loop);
 }
 </script>
+<script src="backtest/donnees.js"></script>
+<script src="backtest/moteur.js"></script>
+<script src="backtest/salle.js"></script>
 </body>
 </html>
