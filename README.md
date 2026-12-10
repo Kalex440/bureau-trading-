@@ -14,3 +14,12 @@ Bouton « Salle de backtest » en haut du bureau (ou adresse `#backtest`) : rejo
 - Import d'un export MT5 (date, heure, ouverture, plus haut, plus bas, clôture) pour travailler sur les prix exacts du courtier.
 - Ordres avec gestion OPR (TP1 1R moitié + stop à l'entrée, TP2 2R) ou objectif unique, journal et statistiques en R, export CSV.
 - Tests du moteur : `node --test tests/moteur.test.js`
+
+## Salle d'analyse
+
+Bouton « Salle d'analyse » (ou adresse `#analyse`) : le check-up de 17h45 sur de vrais cours.
+
+- Cours en direct via Twelve Data (clé gratuite saisie dans la salle, gardée seulement dans le navigateur) : EUR/USD, USD/CAD, USD/JPY, et les ETF DIA (US30) et QQQ (US100). Sans clé : mode démo sur l'historique.
+- Par actif : tendance H4 / H1 / M15 (clôture et moyennes mobiles 20/50), OPR du jour (rectangle 18h30, cassure, plan B, pullback avec rejet, stop, TP1 1R, TP2 2R), repères de la veille, volatilité, et fiabilité (règles OPR rejouées sur l'historique + journal de la salle de backtest).
+- Conversion des niveaux vers les prix MT5 en tapant le prix actuel de l'indice.
+- Tests : `node --test tests/analyse.test.js`

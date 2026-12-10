@@ -42,6 +42,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
     <button class="floor" data-f="0" type="button" aria-pressed="true"><span class="n">01</span><span><b>Opérations MT5</b><small>Forex · EUR/USD, USD/CAD, USD/JPY</small></span></button>
     <button class="floor" data-f="1" type="button" aria-pressed="false"><span class="n">02</span><span><b>Indices et or</b><small>US30 · US100 · GER40 · XAU/USD</small></span></button>
     <button class="floor" id="ouvrirBacktest" type="button"><span class="n">BT</span><span><b>Salle de backtest</b><small>Rejoue de vrais cours · US30 · US100 · MT5</small></span></button>
+    <button class="floor" id="ouvrirAnalyse" type="button"><span class="n">AN</span><span><b>Salle d’analyse</b><small>Check-up 17h45 sur vrais cours</small></span></button>
   </div>
 </header>
 
@@ -104,6 +105,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   #agents{grid-template-columns:1fr 1fr;max-height:140px;overflow:auto}
   .hud{top:150px;left:12px}.big{font-size:32px}
   .floor small{display:none}
+  .floors{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}.floor{flex:none}
   .note{display:none}
 }
 </style>
@@ -1007,5 +1009,7 @@ requestAnimationFrame(loop);
 <script src="backtest/donnees.js"></script>
 <script src="backtest/moteur.js"></script>
 <script src="backtest/salle.js"></script>
+<script src="backtest/analyse-moteur.js"></script>
+<script src="backtest/analyse.js"></script>
 </body>
 </html>
