@@ -224,8 +224,31 @@ neon(FW + 2, .14, 0, .05, z0 - 1); neon(FW + 2, .14, 0, .05, -z0 + 1); neon(.14,
 neon(FW, .14, 0, 7.05, z0); neon(.14, FD, x0, 7.05, 0);
 // rambarde vitrée côté avant et droit
 const verre = new THREE.MeshStandardMaterial({ color: 0x99aacc, transparent: true, opacity: .12, roughness: .1 });
-box(FW, 1.2, .1, verre, 0, .6, -z0); box(.1, 1.2, FD, verre, -x0, .6, 0);
-neon(FW, .1, 0, 1.25, -z0); neon(.1, FD, -x0, 1.25, 0);
+box(FW, 1.2, .1, verre, 0, .6, -z0); box(.1, 1.2, 20, verre, -x0, .6, 9);
+neon(FW, .1, 0, 1.25, -z0); neon(.1, 20, -x0, 1.25, 9);
+
+// --- Salle de repos (annexe à droite) : les bots qui ne surveillent pas le marché viennent s'y détendre
+const RX0 = -x0, RX1 = -x0 + 20, RZ0 = z0, RZ1 = 5, RW = RX1 - RX0, RD = RZ1 - RZ0, RCX = (RX0 + RX1) / 2, RCZ = (RZ0 + RZ1) / 2;
+box(RW + 1, 1.2, RD + 1, M(0x16171c), RCX, -.6, RCZ);
+box(RW, .05, RD, M(0x3b3530, { roughness: .7 }), RCX, .03, RCZ); // parquet chaud
+box(RW, 7, .5, M(0x1c1d22), RCX, 3.5, RZ0); box(.5, 7, RD, M(0x1c1d22), RX1, 3.5, RCZ);
+box(RW, 1.2, .1, verre, RCX, .6, RZ1); neon(RW, .1, RCX, 1.25, RZ1);
+neon(RW + 1, .14, RCX, .05, RZ1 + .5); neon(.14, RD + 1, RX1 + .5, .05, RCZ); neon(RW, .14, RCX, 7.05, RZ0); neon(.14, RD, RX1, 7.05, RCZ);
+{ // enseigne
+  const t = toile(512, 128), g = t.g; g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#7cc4ff'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 120);
+  g.fillStyle = '#7cc4ff'; g.font = '700 54px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SALLE DE REPOS', 256, 66); t.t.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshBasicMaterial({ map: t.t })); m.position.set(RCX - 2, 5.7, RZ0 + .3); scene.add(m);
+  const tv = toile(320, 180), h = tv.g; h.fillStyle = '#0d1a2b'; h.fillRect(0, 0, 320, 180); const gr = h.createLinearGradient(0, 0, 0, 180); gr.addColorStop(0, '#1e3c72'); gr.addColorStop(1, '#f6a75a'); h.fillStyle = gr; h.fillRect(8, 8, 304, 164); h.fillStyle = '#fff'; h.font = '700 26px Space Grotesk, sans-serif'; h.textAlign = 'center'; h.fillText('Pause café ☕', 160, 96); tv.t.needsUpdate = true;
+  const e = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.4), new THREE.MeshBasicMaterial({ map: tv.t })); e.position.set(RX1 - .3, 3.6, RCZ - 2); e.rotation.y = -Math.PI / 2; scene.add(e); box(.2, 3.6, 6.3, M(0x0b0b0e), RX1 - .2, 3.6, RCZ - 2);
+}
+box(14, .05, 9, M(0x2f4a6b, { roughness: 1 }), RCX - 1, .07, RCZ + 1); // tapis
+box(2.8, 1, 9, M(0x4a5a7a), RX1 - 2.4, .5, RCZ - 2); box(.8, 1.8, 9, M(0x4a5a7a), RX1 - 1.2, 1.2, RCZ - 2); // canapé face à la télé
+[[RCX - 6, RZ0 + 4], [RCX - 3, RZ0 + 3.2], [RCX - 7.5, RZ1 - 3]].forEach(([x, z], k) => { const p = new THREE.Mesh(new THREE.SphereGeometry(1.2, 14, 10), M([0xff8a65, 0x9fe3c1, 0xb48cff][k])); p.scale.y = .6; p.position.set(x, .7, z); scene.add(p); }); // poufs
+box(5, .15, 2.8, M(0x1f6b9c), RCX + 2, 1.5, RZ0 + 4); box(5.1, .5, .05, M(0xffffff), RCX + 2, 1.8, RZ0 + 4); box(.3, 1.5, .3, M(0x222), RCX + .5, .75, RZ0 + 4); box(.3, 1.5, .3, M(0x222), RCX + 3.5, .75, RZ0 + 4); // ping-pong
+box(6, 1.8, 1.6, M(0x2c2e36), RX0 + 4, .9, RZ0 + 1.2); box(6, .1, 1.8, M(0xd9d4c8), RX0 + 4, 1.85, RZ0 + 1.2); box(.8, 1, .8, M(0x9aa3b5), RX0 + 2.5, 2.4, RZ0 + 1.2); // coin café
+plante(RX1 - 1.5, RZ0 + 1.5); plante(RX0 + 1.5, RZ1 - 1.5);
+const ZEN = Array.from({ length: 16 }, (_, k) => ({ x: RX0 + 4 + (k % 4) * 3.4, z: RZ0 + 8.5 + Math.floor(k / 4) * 3 }));
+
 
 // --- Mur du fond : horloges des sessions, écran des résultats, logo
 const SESS = [['SYDNEY', 'Australia/Sydney'], ['TOKYO', 'Asia/Tokyo'], ['LONDRES', 'Europe/London'], ['NEW YORK', 'America/New_York']];
@@ -267,19 +290,20 @@ const CITATIONS = [
 const jourAn = (() => { const d = new Date(), d0 = new Date(d.getFullYear(), 0, 0); return Math.floor((d - d0) / 864e5); })();
 {
   const [txt, auteur] = CITATIONS[jourAn % CITATIONS.length];
-  const t = toile(720, 540), g = t.g;
-  g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 720, 540);
-  g.strokeStyle = '#ffd21f'; g.lineWidth = 8; g.strokeRect(6, 6, 708, 528);
-  g.fillStyle = '#ffd21f'; g.font = '600 26px JetBrains Mono, monospace'; g.fillText('CITATION DU JOUR · ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).toUpperCase(), 40, 62);
-  g.font = '700 110px Space Grotesk, sans-serif'; g.fillText('“', 34, 170);
-  let fs = 46; const lignes = () => { g.font = `700 ${fs}px Space Grotesk, sans-serif`; const mots = txt.split(' '), L = []; let l = ''; mots.forEach((m) => { const e = l ? l + ' ' + m : m; if (g.measureText(e).width > 630) { L.push(l); l = m; } else l = e; }); L.push(l); return L; };
-  let L = lignes(); while (L.length * fs * 1.25 > 290 && fs > 26) { fs -= 2; L = lignes(); }
-  g.fillStyle = '#eceef4'; L.forEach((l, k) => g.fillText(l, 44, 170 + k * fs * 1.25));
-  g.fillStyle = '#ffd21f'; g.font = '700 34px Space Grotesk, sans-serif'; g.fillText('— ' + auteur, 44, 490);
-  g.fillStyle = '#8e92a3'; g.font = '400 18px Space Grotesk, sans-serif'; g.textAlign = 'right'; g.fillText('traduit de l’anglais', 680, 492);
+  const t = toile(1100, 420), g = t.g;
+  g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 1100, 420);
+  g.strokeStyle = '#ffd21f'; g.lineWidth = 8; g.strokeRect(6, 6, 1088, 408);
+  g.fillStyle = '#ffd21f'; g.font = '600 26px JetBrains Mono, monospace'; g.fillText('CITATION DU JOUR · ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).toUpperCase(), 44, 58);
+  g.font = '700 100px Space Grotesk, sans-serif'; g.fillText('“', 36, 150);
+  let fs = 48; const lignes = () => { g.font = `700 ${fs}px Space Grotesk, sans-serif`; const mots = txt.split(' '), L = []; let l = ''; mots.forEach((m) => { const e = l ? l + ' ' + m : m; if (g.measureText(e).width > 960) { L.push(l); l = m; } else l = e; }); L.push(l); return L; };
+  let L = lignes(); while (L.length * fs * 1.25 > 210 && fs > 26) { fs -= 2; L = lignes(); }
+  g.fillStyle = '#eceef4'; L.forEach((l, k) => g.fillText(l, 100, 140 + k * fs * 1.25));
+  g.fillStyle = '#ffd21f'; g.font = '700 34px Space Grotesk, sans-serif'; g.fillText('— ' + auteur, 100, 380);
+  g.fillStyle = '#8e92a3'; g.font = '400 18px Space Grotesk, sans-serif'; g.textAlign = 'right'; g.fillText('traduit de l’anglais', 1056, 382);
   t.t.needsUpdate = true;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 4.95), new THREE.MeshBasicMaterial({ map: t.t }));
-  m.position.set(-5.6, 3.9, z0 + .7); scene.add(m); box(6.9, 5.25, .15, M(0x0b0b0e), -5.6, 3.9, z0 + .58);
+  // sur le mur de gauche, à gauche du CEO (vu de face)
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.2), new THREE.MeshBasicMaterial({ map: t.t }));
+  m.position.set(x0 + .7, 4.2, 6.6); m.rotation.y = Math.PI / 2; scene.add(m); box(.15, 4.5, 11.3, M(0x0b0b0e), x0 + .58, 4.2, 6.6);
   panneauCitation = m; citationDuJour = [txt, auteur];
 }
 const logo = toile(256, 256); { const g = logo.g; g.strokeStyle = '#ffd21f'; g.lineWidth = 14; g.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; g.lineTo(128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110); } g.closePath(); g.stroke(); g.fillStyle = '#ffd21f'; g.font = '700 120px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 128, 136); logo.t.needsUpdate = true; }
@@ -292,7 +316,7 @@ box(3, 1, 8, M(0x3a3d48), -29, .5, 5);
 box(5, 1.1, 2.8, M(0x1f6b45), -20, .9, -6); box(5.4, .2, 3.2, M(0x5a3a22), -20, 1.5, -6);
 box(9, 1.6, 2, M(0x2c2e36), -24, .8, -13); box(9, .1, 2.2, M(0xd9d4c8), -24, 1.65, -13);
 for (let k = 0; k < 3; k++) box(.6, .8, .6, M(0xe8e8ee), -27 + k * 2.5, 2.1, -13.2);
-const plante = (x, z) => { box(1, 1, 1, M(0x3a3a40), x, .5, z); const c = new THREE.Mesh(new THREE.ConeGeometry(.9, 2.4, 7), M(0x2f7d45)); c.position.set(x, 2.2, z); scene.add(c); };
+function plante(x, z) { box(1, 1, 1, M(0x3a3a40), x, .5, z); const c = new THREE.Mesh(new THREE.ConeGeometry(.9, 2.4, 7), M(0x2f7d45)); c.position.set(x, 2.2, z); scene.add(c); }
 plante(-30, -16); plante(-14, 16); plante(30, -16);
 { // taureau doré
   const or = M(0xe0b23a, { metalness: .35, roughness: .35, emissive: 0x5a3c00, emissiveIntensity: .6 }), g = new THREE.Group();
@@ -363,7 +387,7 @@ function lancerEtage(i) {
   A = E.setups.map((setup, k) => {
     const g = bonhomme(COULEURS[k % COULEURS.length]);
     const paire = E.paires[k % E.paires.length][0]; g.add(badge(paire));
-    const spot = { x: salon.x + (k % 4) * 2.6 - 4, z: salon.z + Math.floor(k / 4) * 3 - 3 };
+    const spot = ZEN[k % ZEN.length];
     g.position.set(spot.x, 0, spot.z); g.rotation.y = Math.random() * 6;
     return { g, setup, paire, etat: 'repos', spot, poste: null, pos: null, pnl: 0, trades: [], attente: 2 + Math.random() * 12 };
   });
@@ -479,7 +503,7 @@ function asseoir(a) {
 }
 
 // --- Caméra
-const camS = { th: .62, ph: .92, rad: 120, tx: innerWidth < 860 ? 2 : 8, tz: 2 }, camT = { ...camS };
+const camS = { th: .62, ph: .92, rad: 150, tx: innerWidth < 860 ? 12 : 24, tz: -3 }, camT = { ...camS };
 let drag = null, pinch = 0; const pts = new Map();
 cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); });
 cv.addEventListener('pointermove', (e) => {
@@ -490,8 +514,8 @@ cv.addEventListener('pointermove', (e) => {
 const up = (e) => { pts.delete(e.pointerId); pinch = 0; drag = pts.size ? [...pts.values()][0] : null; cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', (e) => { e.preventDefault(); camT.rad = Math.min(220, Math.max(35, camT.rad * (1 + e.deltaY * .001))); }, { passive: false });
-cv.addEventListener('dblclick', () => Object.assign(camT, { tx: innerWidth < 860 ? 2 : 8, tz: 2, rad: base() }));
-const base = () => innerWidth < 860 ? 170 : 120;
+cv.addEventListener('dblclick', () => Object.assign(camT, { tx: innerWidth < 860 ? 12 : 24, tz: -3, rad: base() }));
+const base = () => innerWidth < 860 ? 215 : 150;
 
 function resize() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camT.rad = base(); }
 addEventListener('resize', resize);
