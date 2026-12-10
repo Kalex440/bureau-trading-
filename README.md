@@ -2,6 +2,8 @@
 
 Bureau de trading en 3D : des bots (simulés) tradent le forex et les indices, avec un rapport détaillé par bot.
 
+L'immeuble : rez-de-chaussée (salles de backtest et d'analyse, cliquables), étage 01 forex, étage 02 indices et or, étage 03 crypto (vide, à aménager), reliés par un ascenseur. L'étage choisi est détaillé, les autres sont en maquette ; bouton « Voir tout l'immeuble » pour la vue d'ensemble.
+
 En ligne : https://kalex440.github.io/bureau-trading-/
 
 Simulation : cours, trades et résultats fictifs. Pas un conseil financier.

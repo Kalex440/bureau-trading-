@@ -41,8 +41,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   <div class="floors" id="floors">
     <button class="floor" data-f="0" type="button" aria-pressed="true"><span class="n">01</span><span><b>Opérations MT5</b><small>Forex · EUR/USD, USD/CAD, USD/JPY</small></span></button>
     <button class="floor" data-f="1" type="button" aria-pressed="false"><span class="n">02</span><span><b>Indices et or</b><small>US30 · US100 · GER40 · XAU/USD</small></span></button>
-    <button class="floor" id="ouvrirBacktest" type="button"><span class="n">BT</span><span><b>Salle de backtest</b><small>Rejoue de vrais cours · US30 · US100 · MT5</small></span></button>
-    <button class="floor" id="ouvrirAnalyse" type="button"><span class="n">AN</span><span><b>Salle d’analyse</b><small>Check-up 17h45 sur vrais cours</small></span></button>
+    <button class="floor" type="button" disabled aria-disabled="true" title="Étage à aménager" style="opacity:.55;cursor:default"><span class="n">03</span><span><b>Crypto</b><small>Étage vide · bientôt</small></span></button>
+    <button class="floor" id="ouvrirBacktest" type="button"><span class="n">BT</span><span><b>Salle de backtest</b><small>Rez-de-chaussée · vrais cours</small></span></button>
+    <button class="floor" id="ouvrirAnalyse" type="button"><span class="n">AN</span><span><b>Salle d’analyse</b><small>Rez-de-chaussée · check-up 17h45</small></span></button>
   </div>
 </header>
 
@@ -68,6 +69,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   </div>
   <div class="etat">MON BUREAU · <b id="nOp">0</b> en opération · <b id="nRep">0</b> au repos</div>
   <button id="ceo-open" type="button">★ Parler au CEO</button>
+  <button id="vueImmeuble" type="button" aria-pressed="false" style="display:block;margin-top:8px;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:40px">🏢 Voir tout l’immeuble</button>
 </section>
 
 <style>
@@ -589,6 +591,7 @@ let A = [], P = {}, clos = 0, courbe = [], journal = [];
 
 function lancerEtage(i) {
   S.etage = i; const E = ETAGES[i];
+  majImmeuble(i);
   A.forEach((a) => scene.remove(a.g)); postes.forEach((p) => { p.agent = null; p.s.material.opacity = 0; }); postesOPR.forEach((p) => { p.agent = null; });
   P = {}; E.paires.forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px) }; for (let k = 0; k < 60; k++) pasPrix(P[n]); P[n].ouv = P[n].px; P[n].journee = [P[n].px]; for (let k = 0; k < 240; k++) pasPrix(P[n]); });
   (E.extra || []).forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px), ecranSeul: true }; P[n].ouv = px; P[n].journee = [px]; for (let k = 0; k < 240; k++) pasPrix(P[n]); });
@@ -716,18 +719,119 @@ function asseoir(a) {
   log(`${a.setup} · ${a.pos.sens > 0 ? 'achat' : 'vente'} ${a.paire} à ${p.px.toFixed(p.dec)}`);
 }
 
+// --- L'immeuble : rez-de-chaussée (salles de backtest et d'analyse), étage 01, étage 02, étage 03 crypto (vide, à aménager).
+// L'étage choisi est l'étage détaillé ci-dessus ; les autres etagesImmeuble sont dessinés en maquette légère autour de lui,
+// et l'immeuble glisse comme un ascenseur quand on change d'étage.
+const HN = 10, BX0 = x0 - 1, BX1 = RX1 + .5, BZ0 = z0 - 1, BZ1 = -z0 + 1, BCX = (BX0 + BX1) / 2;
+const NIVEAUX = [
+  { type: 'rdc', nom: 'REZ-DE-CHAUSSÉE · SALLES', col: '#7cc4ff' },
+  { type: 'etage', etage: 0, nom: 'ÉTAGE 01 · OPÉRATIONS MT5', col: '#ffd21f' },
+  { type: 'etage', etage: 1, nom: 'ÉTAGE 02 · INDICES ET OR', col: '#ffd21f', opr: true },
+  { type: 'crypto', nom: 'ÉTAGE 03 · CRYPTO · BIENTÔT', col: '#f7931a' },
+];
+const immeuble = new THREE.Group(); scene.add(immeuble);
+const cliquables = []; // { obj, action }
+function panneauTexte(txt, col, w = 9) {
+  const t = toile(1024, 160), g = t.g; g.fillStyle = 'rgba(11,12,16,.88)'; rr(g, 4, 4, 1016, 152, 30); g.fill(); g.lineWidth = 8; g.strokeStyle = col; g.stroke();
+  g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 70; g.font = `700 ${fs}px Space Grotesk, sans-serif`;
+  while (g.measureText(txt).width > 960 && fs > 30) { fs -= 4; g.font = `700 ${fs}px Space Grotesk, sans-serif`; }
+  g.fillText(txt, 512, 82); t.t.needsUpdate = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false })); s.scale.set(w * 2.2, w * 2.2 * 160 / 1024, 1); return s;
+}
+function ecranSalle(titre, sous, col) {
+  const t = toile(640, 360), g = t.g; g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 640, 360); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, 630, 350);
+  g.fillStyle = col; g.font = '700 46px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.fillText(titre, 320, 80);
+  g.fillStyle = '#8e92a3'; g.font = '500 26px Space Grotesk, sans-serif'; g.fillText(sous, 320, 122);
+  let p = 250; for (let k = 0; k < 18; k++) { const o = p; p += (Math.sin(k * 1.7) + Math.cos(k * .9)) * 14; const x = 60 + k * 29, up = p < o; g.fillStyle = up ? '#3ddc84' : '#ff4d5e'; g.fillRect(x, Math.min(o, p) - 2, 16, Math.abs(p - o) + 4); g.fillRect(x + 7, Math.min(o, p) - 12, 2, Math.abs(p - o) + 24); }
+  g.fillStyle = col; g.font = '600 24px Space Grotesk, sans-serif'; g.fillText('TOUCHE POUR ENTRER', 320, 335); t.t.needsUpdate = true; return t.t;
+}
+const etagesImmeuble = NIVEAUX.map((n, s) => {
+  const g = new THREE.Group(); g.position.y = s * HN; immeuble.add(g);
+  const c = new THREE.Group(); g.add(c); // contenu, caché quand le niveau est au-dessus de l'étage choisi
+  const mats = [], mat = (c, o = {}) => { const m = M(c, { transparent: true, ...o }); m.userData.base = o.opacity ?? 1; mats.push(m); return m; };
+  const basic = (c, op = 1) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op }); m.userData.base = op; mats.push(m); return m; };
+  const col = new THREE.Color(n.col);
+  // dalle et annexe, avec néons de bordure
+  box(FW + 2, 1.2, FD + 2, mat(0x16171c), 0, -.6, 0, c); box(RW + 1, 1.2, RD + 1, mat(0x16171c), RCX, -.6, RCZ, c);
+  box(FW, .05, FD, mat(n.type === 'rdc' ? 0x2a2c35 : 0x3a3a41), 0, .03, 0, c);
+  const nm = basic(col, .9);
+  box(FW + 2, .14, .14, nm, 0, .05, BZ0, g); box(FW + 2, .14, .14, nm, 0, .05, BZ1, g); box(.14, .14, FD + 2, nm, BX0, .05, 0, g);
+  box(RW + 1, .14, .14, nm, RCX, .05, RZ1 + .5, g); box(.14, .14, RD + 1, nm, RX1 + .5, .05, RCZ, g);
+  const etiquette = panneauTexte(n.nom, n.col); etiquette.position.set(0, 2.2, BZ1 + .6); g.add(etiquette);
+  if (n.type === 'etage') {
+    const bureau = mat(0x3a3b42), ec = [basic(0x3ddc84, .9), basic(0xff4d5e, .9), basic(0x7cc4ff, .9)];
+    postes.forEach((p, k) => { box(6, 1.5, 2.6, bureau, p.x, .75, p.z, c); box(2.3, 1.4, .12, ec[k % 3], p.x - 1.3, 2.4, p.z - .7, c); box(2.3, 1.4, .12, ec[(k + 1) % 3], p.x + 1.3, 2.4, p.z - .7, c); });
+    if (n.opr) [6, 15].forEach((x) => { box(6.4, 1.5, 2.8, mat(0x2a1f33), x, .75, -14.2, c); box(6.6, .1, .1, basic(0xd65cff), x, 1.42, -12.8, c); });
+    box(22, 7.7, .2, basic(0x16324a, .9), 10, 3.9, z0 + .6, c); // grand écran du mur
+    const zone = new THREE.Mesh(new THREE.BoxGeometry(FW, 6, FD), new THREE.MeshBasicMaterial({ visible: false })); zone.position.set(0, 3, 0); c.add(zone);
+    cliquables.push({ obj: zone, action: () => { if (S.etage !== n.etage) { document.querySelector(`.floor[data-f="${n.etage}"]`)?.click(); } } });
+  }
+  if (n.type === 'rdc') {
+    [['SALLE DE BACKTEST', 'Rejoue tes séances sur de vrais cours', '#ffd21f', -14, () => window.ouvrirBacktest && window.ouvrirBacktest()],
+     ['SALLE D’ANALYSE', 'Ton check-up de 17h45', '#7cc4ff', 16, () => window.ouvrirAnalyse && window.ouvrirAnalyse()]].forEach(([titre, sous, coul, x, action]) => {
+      const cc = new THREE.Color(coul), verre = mat(0x99aacc, { opacity: .14, roughness: .1 }), fil = basic(cc, .9);
+      box(24, 6.5, .1, verre, x, 3.25, 9, c); box(.1, 6.5, 22, verre, x - 12, 3.25, -2, c); box(.1, 6.5, 22, verre, x + 12, 3.25, -2, c);
+      [[x - 12, 9], [x + 12, 9], [x - 12, -13], [x + 12, -13]].forEach(([a, b]) => box(.15, 6.5, .15, fil, a, 3.25, b, g));
+      box(24, .15, .15, fil, x, 6.5, 9, c); box(24, .15, .15, fil, x, .1, 9, c);
+      const e = new THREE.Mesh(new THREE.PlaneGeometry(14, 7.9), new THREE.MeshBasicMaterial({ map: ecranSalle(titre, sous, coul), transparent: true })); e.material.userData.base = 1; mats.push(e.material);
+      e.position.set(x, 4.2, -12.6); c.add(e); box(14.4, 8.3, .2, mat(0x0b0b0e), x, 4.2, -12.75, c);
+      box(8, 1.5, 3, mat(0x2c2e36), x, .75, -3, c); box(8, .1, 3.2, fil, x, 1.52, -3, c); // table de travail
+      const zone = new THREE.Mesh(new THREE.BoxGeometry(24, 6.5, 22), new THREE.MeshBasicMaterial({ visible: false })); zone.position.set(x, 3.25, -2); c.add(zone);
+      cliquables.push({ obj: zone, action }); cliquables.push({ obj: e, action });
+    });
+    box(10, .1, 6, mat(0x2f4a6b, { roughness: 1 }), 0, .08, 14, c); // tapis d'accueil
+  }
+  if (n.type === 'crypto') { // plateau vide, prêt à être aménagé
+    for (let k = -2; k <= 2; k++) box(FW - 4, .03, .08, basic(col, .25), 0, .09, k * 6, c);
+  }
+  return { g, c, n, mats, slot: s, etiquette, nm };
+});
+// structure : piliers d'angle et cage d'ascenseur sur toute la hauteur
+const hauteur = NIVEAUX.length * HN, structM = M(0x1c1d22), cageM = new THREE.MeshStandardMaterial({ color: 0xffd21f, transparent: true, opacity: .12, roughness: .2 });
+[[BX0, BZ0], [BX0, BZ1], [BX1, BZ0], [BX1, RZ1 + .5], [x0 + FW + 1, BZ1]].forEach(([x, z]) => box(.8, hauteur, .8, structM, x, hauteur / 2 - 1.2, z, immeuble));
+const cageX = BX1 + 2.6, cageZ = BZ0 + 3;
+box(3.6, hauteur, 3.6, cageM, cageX, hauteur / 2 - 1.2, cageZ, immeuble);
+[[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(([dx, dz]) => box(.12, hauteur, .12, neonM, cageX + dx, hauteur / 2 - 1.2, cageZ + dz, immeuble));
+const cabine = box(3, 3.6, 3, M(0xffd21f, { emissive: 0x6a5200, emissiveIntensity: .8 }), cageX, 1.8, cageZ, immeuble);
+// un étage détaillé à la fois : les etagesImmeuble au-dessus deviennent transparents pour laisser voir l'étage choisi
+let cibleY = -HN, cibleCabine = HN;
+let vueGlobale = false;
+function majImmeuble(i = S.etage) {
+  const actif = i + 1;
+  etagesImmeuble.forEach((nv) => {
+    const dessus = nv.slot > actif;
+    nv.g.visible = nv.slot !== actif;
+    nv.c.visible = !dessus || vueGlobale;          // au-dessus : seulement le cadre néon, sauf en vue de l'immeuble
+    nv.etiquette.visible = !dessus || vueGlobale;  // pas de grands panneaux devant la caméra
+    nv.nm.opacity = dessus && !vueGlobale ? .3 : .9;
+  });
+  cibleY = -actif * HN; cibleCabine = actif * HN + 1.8;
+}
+immeuble.position.y = -HN;
+$('#vueImmeuble').addEventListener('click', (e) => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on));
+  e.currentTarget.textContent = on ? '↩ Revenir à l’étage' : '🏢 Voir tout l’immeuble';
+  vueGlobale = on; majImmeuble();
+  Object.assign(camT, on ? { rad: innerWidth < 860 ? 330 : 270, ph: 1.22, tx: 12, tz: 0 } : { rad: base(), ph: .92, tx: innerWidth < 860 ? 12 : 24, tz: -3 });
+});
+function animerImmeuble(dt) {
+  const k = calme ? 1 : Math.min(1, dt * 3);
+  immeuble.position.y += (cibleY - immeuble.position.y) * k;
+  cabine.position.y += (cibleCabine - cabine.position.y) * k;
+}
+
 // --- Caméra
 const camS = { th: .62, ph: .92, rad: 150, tx: innerWidth < 860 ? 12 : 24, tz: -3 }, camT = { ...camS };
 let drag = null, pinch = 0; const pts = new Map();
 cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); });
 cv.addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) camT.rad = Math.min(220, Math.max(35, camT.rad * pinch / d)); pinch = d; return; }
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) camT.rad = Math.min(340, Math.max(35, camT.rad * pinch / d)); pinch = d; return; }
   if (!drag) return; camT.th -= (e.clientX - drag[0]) * .005; camT.ph = Math.min(1.3, Math.max(.35, camT.ph - (e.clientY - drag[1]) * .004)); drag = [e.clientX, e.clientY];
 });
 const up = (e) => { pts.delete(e.pointerId); pinch = 0; drag = pts.size ? [...pts.values()][0] : null; cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', (e) => { e.preventDefault(); camT.rad = Math.min(220, Math.max(35, camT.rad * (1 + e.deltaY * .001))); }, { passive: false });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); camT.rad = Math.min(340, Math.max(35, camT.rad * (1 + e.deltaY * .001))); }, { passive: false });
 cv.addEventListener('dblclick', () => Object.assign(camT, { tx: innerWidth < 860 ? 12 : 24, tz: -3, rad: base() }));
 const base = () => innerWidth < 860 ? 215 : 150;
 
@@ -766,6 +870,7 @@ function loop(now) {
   for (const k of ['th', 'ph', 'rad', 'tx', 'tz']) camS[k] += (camT[k] - camS[k]) * .06;
   cam.position.set(camS.tx + camS.rad * Math.sin(camS.ph) * Math.sin(camS.th), camS.rad * Math.cos(camS.ph), camS.tz + camS.rad * Math.sin(camS.ph) * Math.cos(camS.th));
   cam.lookAt(camS.tx, 1, camS.tz);
+  animerImmeuble(dt);
   R.render(scene, cam);
   requestAnimationFrame(loop);
 }
@@ -999,7 +1104,9 @@ cv.addEventListener('pointerup', (e) => {
   const cad = ray.intersectObjects(cadres)[0]; if (cad) { const u = cad.object.userData, d = $('#citation'); cadreActif = u; d.querySelector('.lbl').textContent = u.role.toUpperCase(); d.querySelector('p').textContent = '« ' + u.cit + ' »'; d.querySelector('small').textContent = '— ' + u.nom; $('#portraitBox').hidden = false; d.hidden = false; return; }
   if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); $('#portraitBox').hidden = true; d.querySelector('.lbl').textContent = 'CITATION DU JOUR'; d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
   const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
-  if (hit) { const a = A.find((x) => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; }); if (a) ouvrirRapport(a); }
+  if (hit) { const a = A.find((x) => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; }); if (a) return ouvrirRapport(a); }
+  const vis = cliquables.filter((c) => { let o = c.obj; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  const ici = ray.intersectObjects(vis.map((c) => c.obj), false)[0]; if (ici) vis.find((c) => c.obj === ici.object).action();
 });
 resize(); camS.rad = camT.rad;
 lancerEtage(0);
