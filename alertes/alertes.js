@@ -72,7 +72,11 @@ async function envoyer(texte) {
 }
 
 async function principal() {
-  for (const v of ['TWELVE_DATA_KEY', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT_ID']) if (!process.env[v]) throw new Error(`Secret manquant dans GitHub : ${v}`);
+  const manquants = ['TWELVE_DATA_KEY', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT_ID'].filter((v) => !process.env[v]);
+  if (manquants.length) { // pas encore configuré : on attend sans échouer (sauf lors d'un test manuel)
+    if (process.env.TEST === 'true') throw new Error(`Secret manquant dans GitHub : ${manquants.join(', ')}`);
+    console.log(`Alertes en attente de configuration (secrets manquants : ${manquants.join(', ')}).`); return;
+  }
   const maintenant = M.heureLocale(Math.floor(Date.now() / 1000)), date = maintenant.date;
   let etat = { envoyes: [] }; try { etat = JSON.parse(fs.readFileSync(FICHIER_ETAT, 'utf8')); } catch { /* première exécution */ }
   const deja = new Set(etat.envoyes.filter((k) => k.startsWith(date)));
