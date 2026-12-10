@@ -78,7 +78,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 #agents i{width:8px;height:8px;border-radius:50%;background:#555}
 #agents li.op i{background:var(--neon);box-shadow:0 0 6px var(--neon)}
 #agents li.marche i{background:#7cc4ff}
-#agents span small{display:block;color:var(--dim);font-size:10px}#agents .nm{display:block}
+#agents span small{display:block;color:var(--dim);font-size:10px}#agents .nm{display:block}#agents .dol{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--neon);color:#111;font:700 11px 'JetBrains Mono',monospace;margin-left:4px;vertical-align:1px}
 .up{color:var(--up)}.down{color:var(--down)}
 #log{list-style:none;margin:0;padding:0;font-size:11px;overflow:auto;flex:1;min-height:0}
 #log li{padding:4px 0;border-bottom:1px dashed #23252d;display:flex;gap:8px}
@@ -367,6 +367,7 @@ function majListe() {
       const li = document.createElement('li'); li.tabIndex = 0; li.title = 'Ouvrir le rapport de ' + a.setup;
       li.innerHTML = '<i></i><span><span class="nm"></span><small></small></span><b class="mono"></b>';
       li.querySelector('.nm').textContent = a.setup;
+      if (['US30', 'US100', 'GER40'].includes(a.paire)) { const d = document.createElement('span'); d.className = 'dol'; d.textContent = '$'; d.title = 'Trade ' + a.paire; li.querySelector('.nm').append(' ', d); }
       li.addEventListener('click', () => { Object.assign(camT, { tx: a.g.position.x, tz: a.g.position.z, rad: 60 }); ouvrirRapport(a); });
       li.addEventListener('keydown', (e) => { if (e.key === 'Enter') li.click(); });
       $ag.append(li);
