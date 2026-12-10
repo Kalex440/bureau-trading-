@@ -186,6 +186,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   <div id="ceo-btns"><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="opr">Mes bots OPR</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
   <form id="ceo-f"><input id="ceo-q" type="text" placeholder="Pose ta question au CEO…" aria-label="Message au CEO" autocomplete="off"><button type="submit">Envoyer</button></form>
 </section>
+<style>
+#ecranBar{position:fixed;left:50%;transform:translateX(-50%);top:84px;z-index:4;display:flex;gap:6px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:5px 6px 5px 12px;font-size:12px;color:var(--dim)}
+#ecranBar[hidden]{display:none}
+.ebtn{background:none;border:1px solid transparent;color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;min-height:34px}
+.ebtn[aria-pressed=true]{background:var(--neon);color:#111}
+.ebtn:hover{border-color:var(--neon)}
+#grand{position:fixed;inset:0;z-index:18;background:rgba(5,6,10,.85);display:grid;place-items:center;padding:16px}
+#grand[hidden]{display:none}
+.grand-box{width:min(1300px,100%);height:min(760px,100%);background:#07080b;border:1px solid var(--neon);border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+.grand-h{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.grand-h b{margin-right:auto;font-size:14px;letter-spacing:.06em}
+#grandCv{flex:1;width:100%;min-height:0;display:block}
+@media(max-width:860px){#ecranBar{top:auto;bottom:64px}}
+</style>
+<div id="ecranBar" hidden role="group" aria-label="Grand écran">📺 Grand écran <button class="ebtn" type="button" data-ecran="US100" aria-pressed="true">US100</button><button class="ebtn" type="button" data-ecran="US30" aria-pressed="false">US30</button><button class="ebtn" type="button" id="ecranZoom" aria-label="Voir le graphique en grand">⤢ Agrandir</button></div>
+<div id="grand" hidden role="dialog" aria-modal="true" aria-label="Graphique en grand"><div class="grand-box">
+  <div class="grand-h"><b>GRAND ÉCRAN · ÉTAGE 02</b><button class="ebtn" type="button" data-ecran="US100" aria-pressed="true">US100</button><button class="ebtn" type="button" data-ecran="US30" aria-pressed="false">US30</button><button class="ebtn" type="button" id="grandX" aria-label="Fermer">✕</button></div>
+  <canvas id="grandCv" role="img" aria-label="Graphique en chandeliers japonais, cours simulé"></canvas>
+</div></div>
 <div id="citation" hidden role="dialog" aria-label="Citation du jour"><div class="lbl">CITATION DU JOUR</div><p style="margin:0"></p><small></small><button class="cacher" type="button" aria-label="Fermer" onclick="this.parentNode.hidden=true">✕</button></div>
 <div id="rapport" hidden role="dialog" aria-modal="true" aria-label="Rapport du bot"><div class="rp-doc"></div></div>
 
@@ -545,7 +564,7 @@ let A = [], P = {}, clos = 0, courbe = [], journal = [];
 function lancerEtage(i) {
   S.etage = i; const E = ETAGES[i];
   A.forEach((a) => scene.remove(a.g)); postes.forEach((p) => { p.agent = null; p.s.material.opacity = 0; }); postesOPR.forEach((p) => { p.agent = null; });
-  P = {}; E.paires.forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px) }; for (let k = 0; k < 60; k++) pasPrix(P[n]); P[n].ouv = P[n].px; P[n].journee = [P[n].px]; });
+  P = {}; E.paires.forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px) }; for (let k = 0; k < 60; k++) pasPrix(P[n]); P[n].ouv = P[n].px; P[n].journee = [P[n].px]; for (let k = 0; k < 240; k++) pasPrix(P[n]); });
   clos = 0; courbe = [0]; journal = [];
   A = E.setups.map((setup, k) => {
     const g = bonhomme(COULEURS[k % COULEURS.length]);
@@ -556,10 +575,12 @@ function lancerEtage(i) {
   });
   if (i === 1) { const o = ['US100', 'US30'].map((n, k) => creerOPR(n, k)); o.forEach((a) => { a.poste.agent = a; }); A = [...o, ...A]; }
   document.querySelectorAll('.floor').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.f === i)));
+  $('#ecranBar').hidden = i !== 1; if (i !== 1) $('#grand').hidden = true;
   log(`Étage ${String(i + 1).padStart(2, '0')} · ${E.nom} : ${A.length} agents arrivés au bureau`);
   majListe();
 }
-function pasPrix(p) { p.px = Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift(); if (p.journee) { p.journee.push(p.px); if (p.journee.length > 3000) p.journee.shift(); } }
+function pasPrix(p) { p.px = Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift();
+  if (p.journee) { p.cc ||= { o: p.px, h: p.px, l: p.px, c: p.px, n: 0 }; const b = p.cc; b.h = Math.max(b.h, p.px); b.l = Math.min(b.l, p.px); b.c = p.px; if (++b.n >= 6) { (p.bg ||= []).push(b); if (p.bg.length > 90) p.bg.shift(); p.cc = null; } } if (p.journee) { p.journee.push(p.px); if (p.journee.length > 3000) p.journee.shift(); } }
 const pnlDe = (a) => { const p = P[a.paire]; return (p.px - a.pos.entree) * a.pos.sens * a.pos.lots * p.val; };
 function log(txt, cls) { journal.unshift({ h: new Date().toLocaleTimeString('fr-FR'), txt, cls }); journal = journal.slice(0, 40); majJournal(); }
 
@@ -584,6 +605,7 @@ function dessinerEtiquette(p, a) {
 }
 function dessinerMur() {
   const { g } = ecran, W = 1024, H = 360, ouv = A.filter((a) => a.pos).reduce((s, a) => s + pnlDe(a), 0), tot = clos + ouv;
+  if (S.etage === 1 && P[S.ecran]) { dessinerBougies(g, W, H, S.ecran, false); ecran.t.needsUpdate = true; majGrand(); return { ouv, tot }; }
   g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
   g.fillStyle = tot >= 0 ? '#3ddc84' : '#ff4d5e'; g.font = '700 64px Space Grotesk, sans-serif'; g.fillText('US$ ' + fmt(tot).replace(' $', ''), 28, 80);
   g.fillStyle = '#8e92a3'; g.font = '500 24px Space Grotesk, sans-serif'; g.fillText(`${ETAGES[S.etage].nom.toUpperCase()} · RÉSULTAT DU JOUR (FICTIF)`, 30, 118);
@@ -878,6 +900,47 @@ $('#ceo-f').addEventListener('submit', (e) => { e.preventDefault(); const i = $(
 $('#ceo-btns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'ceo-pause') { const q = pause ? 'reprendre' : 'pause'; dire('m', b.textContent.replace(/^\S+\s/, '')); dire('c', repondre(q)); return; } dire('m', b.textContent); dire('c', repondre(b.dataset.q)); });
 $('#ceo-open').addEventListener('click', ouvrirCEO);
 
+// --- Grand écran de l'étage 02 : chandeliers du US100 ou du US30, en direct, avec le rectangle OPR du bot
+function dessinerBougies(g, W, H, nom, grand) {
+  const p = P[nom]; g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
+  if (!p) return;
+  const B = [...(p.bg || []), ...(p.cc ? [p.cc] : [])].slice(-(grand ? 70 : 48));
+  const k = grand ? Math.min(devicePixelRatio || 1, 2) * 1.1 : 1, haut = 104 * k, droite = 110 * k, bas = 28 * k;
+  const v = (p.px / p.ouv - 1) * 100, col = v >= 0 ? '#3ddc84' : '#ff4d5e';
+  g.fillStyle = '#fff'; g.font = `700 ${46 * k}px Space Grotesk, sans-serif`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillText(nom, 28 * k, 58 * k);
+  const wNom = g.measureText(nom).width;
+  g.fillStyle = col; g.font = `700 ${40 * k}px JetBrains Mono, monospace`; g.fillText(`${p.px.toLocaleString('fr-FR', { minimumFractionDigits: p.dec, maximumFractionDigits: p.dec })}  ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`, 28 * k + wNom + 24 * k, 58 * k);
+  g.fillStyle = '#8e92a3'; g.font = `500 ${20 * k}px Space Grotesk, sans-serif`; g.fillText(grand ? 'CHANDELIERS 15 MIN · COURS SIMULÉ' : 'CHANDELIERS 15 MIN · COURS SIMULÉ · CLIQUE POUR AGRANDIR', 30 * k, 88 * k);
+  if (!B.length) return;
+  const opr = A.find((a) => a.opr && a.paire === nom && a.ref);
+  const vals = B.flatMap((b) => [b.h, b.l]).concat(opr ? [opr.ref.haut, opr.ref.bas] : []);
+  const mx = Math.max(...vals), mn = Math.min(...vals), pad = (mx - mn) * .08 || 1, top = mx + pad, bot = mn - pad;
+  const y = (x) => haut + (top - x) / (top - bot) * (H - haut - bas), larg = (W - droite - 20 * k) / B.length;
+  g.font = `${16 * k}px JetBrains Mono, monospace`; g.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) { const val = bot + (top - bot) * i / 4, yy = y(val); g.strokeStyle = '#1b1d24'; g.lineWidth = 1; g.beginPath(); g.moveTo(16 * k, yy); g.lineTo(W - droite, yy); g.stroke(); g.fillStyle = '#6b6f80'; g.fillText(val.toFixed(p.dec), W - droite + 10 * k, yy); }
+  if (opr) { const y1 = y(opr.ref.haut), y2 = y(opr.ref.bas); g.fillStyle = 'rgba(214,92,255,.14)'; g.fillRect(16 * k, y1, W - droite - 16 * k, y2 - y1); g.strokeStyle = '#d65cff'; g.setLineDash([8 * k, 6 * k]); g.lineWidth = 2 * k; g.strokeRect(16 * k, y1, W - droite - 16 * k, y2 - y1); g.setLineDash([]); g.fillStyle = '#d65cff'; g.fillText('◆ OPR 18h30', 24 * k, y1 - 12 * k);
+    if (opr.niv) [[opr.niv.stop, '#ff4d5e', 'Stop'], [opr.niv.e, '#ffffff', 'Entrée'], [opr.niv.tp1, '#3ddc84', 'TP1'], [opr.niv.tp2, '#3ddc84', 'TP2']].forEach(([val, c2, lab]) => { const yy = y(val); if (yy < haut || yy > H - bas) return; g.strokeStyle = c2; g.lineWidth = 1.5 * k; g.beginPath(); g.moveTo(16 * k, yy); g.lineTo(W - droite, yy); g.stroke(); g.fillStyle = c2; g.fillText(lab, W - droite - 60 * k, yy - 10 * k); }); }
+  B.forEach((b, i) => { const x = 20 * k + i * larg + larg / 2, c2 = b.c >= b.o ? '#3ddc84' : '#ff4d5e'; g.strokeStyle = g.fillStyle = c2; g.lineWidth = Math.max(1, 1.5 * k); g.beginPath(); g.moveTo(x, y(b.h)); g.lineTo(x, y(b.l)); g.stroke(); const y1 = y(Math.max(b.o, b.c)); g.fillRect(x - larg * .34, y1, larg * .68, Math.max(2, y(Math.min(b.o, b.c)) - y1)); });
+  const yp = y(p.px); g.setLineDash([4 * k, 4 * k]); g.strokeStyle = col; g.beginPath(); g.moveTo(16 * k, yp); g.lineTo(W - droite, yp); g.stroke(); g.setLineDash([]);
+  g.fillStyle = col; g.fillRect(W - droite + 2 * k, yp - 13 * k, droite - 6 * k, 26 * k); g.fillStyle = '#07080b'; g.font = `700 ${16 * k}px JetBrains Mono, monospace`; g.fillText(p.px.toFixed(p.dec), W - droite + 8 * k, yp);
+  g.textBaseline = 'alphabetic';
+}
+S.ecran = 'US100';
+function choisirEcran(n) { S.ecran = n; document.querySelectorAll('[data-ecran]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ecran === n))); majGrand(); }
+const $grand = $('#grand'), cvG = $('#grandCv');
+function majGrand() {
+  if ($grand.hidden) return;
+  const r = cvG.getBoundingClientRect(), dpr = Math.min(devicePixelRatio, 2);
+  if (cvG.width !== Math.round(r.width * dpr)) { cvG.width = Math.round(r.width * dpr); cvG.height = Math.round(r.height * dpr); }
+  const g = cvG.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);
+  dessinerBougies(g, cvG.width, cvG.height, S.ecran, true);
+}
+function ouvrirGrand() { $grand.hidden = false; majGrand(); }
+document.querySelectorAll('[data-ecran]').forEach((b) => b.addEventListener('click', () => choisirEcran(b.dataset.ecran)));
+$('#grandX').addEventListener('click', () => { $grand.hidden = true; });
+$('#ecranZoom').addEventListener('click', ouvrirGrand);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $grand.hidden = true; });
+
 // clic sur un personnage dans la 3D : son rapport (ou le CEO)
 const ray = new THREE.Raycaster(); let downAt = null;
 cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
@@ -885,6 +948,7 @@ cv.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
   if (ray.intersectObject(ceo, true).length) return ouvrirCEO();
+  if (S.etage === 1 && ray.intersectObject(ecranM).length) return ouvrirGrand();
   const cad = ray.intersectObjects(cadres)[0]; if (cad) { const u = cad.object.userData, d = $('#citation'); d.querySelector('.lbl').textContent = u.role.toUpperCase(); d.querySelector('p').textContent = '« ' + u.cit + ' »'; d.querySelector('small').textContent = '— ' + u.nom; d.hidden = false; return; }
   if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); d.querySelector('.lbl').textContent = 'CITATION DU JOUR'; d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
   const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
