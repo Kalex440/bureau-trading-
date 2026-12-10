@@ -64,6 +64,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
     <button type="button" data-m="tous" aria-pressed="false">Les deux</button>
   </div>
   <div class="etat">MON BUREAU · <b id="nOp">0</b> en opération · <b id="nRep">0</b> au repos</div>
+  <button id="ceo-open" type="button">★ Parler au CEO</button>
 </section>
 
 <style>
@@ -103,7 +104,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
     <ul id="log" aria-live="polite"></ul>
   </section>
 </aside>
-<p class="note">Simulation · cours et résultats fictifs, argent fictif · pas un conseil financier · touche un agent pour son rapport · glisser pour tourner, molette pour zoomer</p>
+<p class="note">Simulation · cours et résultats fictifs, argent fictif · pas un conseil financier · touche un agent pour son rapport, le CEO pour lui parler · glisser pour tourner, molette pour zoomer</p>
 
 <style>
 #rapport{position:fixed;inset:0;z-index:20;background:rgba(5,6,10,.6);display:grid;place-items:center;padding:16px}
@@ -147,6 +148,31 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 @media(max-width:600px){.rp-head{position:static}#rapport{padding:8px}}
 .rp-planb{border:1px dashed #2257d6;background:#eef3fd;border-radius:12px;padding:12px 16px;font-size:15px}.rp-planb b{color:#2257d6}
 </style>
+<style>
+#ceo{position:fixed;left:16px;bottom:40px;z-index:15;width:min(380px,calc(100vw - 32px));background:var(--pan);border:1px solid var(--neon);border-radius:14px;box-shadow:0 0 30px rgba(255,210,31,.15);display:flex;flex-direction:column;max-height:min(520px,70vh)}
+#ceo[hidden]{display:none}
+.ceo-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.ceo-h b{color:var(--neon)}.ceo-h small{display:block;color:var(--dim);font-size:11px}
+.ceo-av{width:36px;height:36px;border-radius:8px;background:#1a1c24;border:2px solid var(--neon);display:grid;place-items:center;font-weight:700;color:var(--neon)}
+#ceo-x{margin-left:auto;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;width:36px;height:36px;cursor:pointer}
+#ceo-fil{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:120px}
+#ceo-fil p{margin:0;padding:8px 12px;border-radius:12px;font-size:14px;max-width:88%}
+#ceo-fil p.c{background:#22242d;border-bottom-left-radius:4px}
+#ceo-fil p.m{background:var(--neon);color:#111;align-self:flex-end;border-bottom-right-radius:4px}
+#ceo-btns{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
+#ceo-btns button{background:#1d1f27;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;min-height:32px}
+#ceo-btns button:hover{border-color:var(--neon)}
+#ceo-f{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+#ceo-q{flex:1;background:#0d0e12;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px}
+#ceo-f button,#ceo-open{background:var(--neon);color:#111;border:0;border-radius:10px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+#ceo-open{margin-top:10px;display:inline-flex;align-items:center;gap:6px}
+</style>
+<section id="ceo" hidden aria-label="Discussion avec le CEO">
+  <div class="ceo-h"><span class="ceo-av">★</span><span><b>Le CEO</b><small>Bureau de direction · à côté du logo K</small></span><button id="ceo-x" type="button" aria-label="Fermer">✕</button></div>
+  <div id="ceo-fil" aria-live="polite"></div>
+  <div id="ceo-btns"><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
+  <form id="ceo-f"><input id="ceo-q" type="text" placeholder="Pose ta question au CEO…" aria-label="Message au CEO" autocomplete="off"><button type="submit">Envoyer</button></form>
+</section>
 <div id="rapport" hidden role="dialog" aria-modal="true" aria-label="Rapport du bot"><div class="rp-doc"></div></div>
 
 <canvas id="scene" aria-label="Bureau de trading en 3D : postes de travail, salon, écran mural de résultats et horloges des sessions"></canvas>
@@ -364,7 +390,7 @@ $('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-
 function tickSim() {
   Object.values(P).forEach(pasPrix);
   A.forEach((a) => {
-    if (a.etat === 'repos' && (a.attente -= 1) <= 0) {
+    if (a.etat === 'repos' && !pause && (a.attente -= 1) <= 0) {
       const libre = postes.filter((p) => !p.agent); if (!libre.length) { a.attente = 5; return; }
       a.poste = libre[Math.floor(Math.random() * libre.length)]; a.poste.agent = a; a.etat = 'aller';
       log(`${a.setup} · signal sur ${a.paire}, va à son poste`);
@@ -538,12 +564,70 @@ function fermerRapport() { $('#rapport').hidden = true; }
 addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerRapport(); });
 $('#rapport').addEventListener('click', (e) => { if (e.target.id === 'rapport') fermerRapport(); });
 
-// clic sur un personnage dans la 3D : son rapport
+// --- Le CEO, à côté du logo K : on clique dessus pour lui parler
+const ceo = new THREE.Group();
+{
+  const costume = M(0x1a1c24, { roughness: .5 }), peau = M(0xc98d62), or = M(0xffd21f, { emissive: 0x6a5200, emissiveIntensity: .6 });
+  box(.65, 1.1, .65, costume, -.42, .55, 0, ceo); box(.65, 1.1, .65, costume, .42, .55, 0, ceo);
+  box(1.7, 1.6, 1, costume, 0, 1.9, 0, ceo); box(.45, 1.4, .45, costume, -1.15, 1.9, 0, ceo); box(.45, 1.4, .45, costume, 1.15, 1.9, 0, ceo);
+  box(.5, .9, .08, M(0xf2f2f2), 0, 2.2, .52, ceo); box(.22, .9, .1, or, 0, 2.1, .57, ceo); // chemise et cravate dorée
+  box(1.6, 1.5, 1.4, peau, 0, 3.45, 0, ceo); box(1.7, .45, 1.5, M(0x1c1410), 0, 4.3, 0, ceo); // tête et cheveux
+  box(1.3, .2, .05, M(0x111111), 0, 3.6, .72, ceo); // lunettes de soleil
+  const t = toile(256, 96), g = t.g; g.fillStyle = 'rgba(10,10,14,.92)'; rr(g, 4, 8, 248, 80, 40); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffd21f'; g.stroke();
+  g.fillStyle = '#ffd21f'; g.font = '700 48px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★ CEO', 128, 50); t.t.needsUpdate = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthTest: false })); s.scale.set(4, 1.5, 1); s.position.y = 5.6; s.renderOrder = 6; ceo.add(s);
+  ceo.position.set(x0 + 3, 0, -1.2); ceo.rotation.y = Math.PI / 2; scene.add(ceo);
+  box(2.4, .2, 4.4, M(0x2a2118), x0 + 6, 1.6, -1.2); box(2.2, 1.5, 4, M(0x1d1e22), x0 + 6, .75, -1.2); // bureau du CEO
+  box(.3, 1, 1.6, M(0x111114), x0 + 6.2, 2.2, -1.2);
+}
+let pause = false;
+const ceoUI = $('#ceo'), fil = $('#ceo-fil');
+function dire(qui, txt) { const p = document.createElement('p'); p.className = qui; p.textContent = txt; fil.append(p); fil.scrollTop = fil.scrollHeight; }
+function etatBureau() {
+  const ouv = A.filter((a) => a.pos), latent = ouv.reduce((s, a) => s + pnlDe(a), 0);
+  const res = A.map((a) => ({ a, r: a.trades.reduce((s, t) => s + t.pnl, 0) + (a.pos ? pnlDe(a) : 0) })).sort((x, y) => y.r - x.r);
+  return { ouv, latent, res, tot: clos + latent };
+}
+function repondre(q) {
+  const t = q.toLowerCase(), E = etatBureau();
+  const bot = A.find((a) => t.includes(a.setup.toLowerCase())) || null;
+  const actif = Object.keys(P).find((n) => t.includes(n.toLowerCase()) || (n === 'GER40' && t.includes('ger30')) || (n === 'US100' && t.includes('nas')));
+  if (/ferme|coupe|clôtur|clotur|stop tout/.test(t)) return fermerTout();
+  if (/pause|arr[eê]te|stoppe/.test(t)) { pause = true; majPause(); return "Compris : plus aucune nouvelle position. Les trades en cours vont jusqu'à leur objectif ou leur stop."; }
+  if (/reprend|relance|go|démarre|demarre/.test(t)) { pause = false; majPause(); return 'On reprend. Les bots peuvent de nouveau ouvrir des positions.'; }
+  if (bot) { setTimeout(() => ouvrirRapport(bot), 600); return `J'ouvre le rapport de ${bot.setup} sur ${bot.paire}. Aujourd'hui : ${bot.trades.length} trade(s), ${fmt(bot.trades.reduce((s, x) => s + x.pnl, 0))}.`; }
+  if (!actif) { // actif d'un autre étage ?
+    for (const [i, Et] of ETAGES.entries()) { const n = Et.paires.map((x) => x[0]).find((n) => t.includes(n.toLowerCase()) || (n === 'GER40' && t.includes('ger30')) || (n === 'US100' && t.includes('nas'))); if (n && i !== S.etage) { const qui = Et.setups.filter((_, k) => Et.paires[k % Et.paires.length][0] === n); return `${n} se trade à l'étage ${String(i + 1).padStart(2, '0')} (${Et.nom}) : ${qui.join(', ')}. Change d'étage en haut à droite pour les voir.`; } }
+  }
+  if (actif) { const l = A.filter((a) => a.paire === actif); return l.length ? `Sur ${actif}, ${l.length} bots travaillent : ${l.map((a) => `${a.setup} (${a.pos ? 'en opération, ' + fmt(pnlDe(a)) : 'au repos'})`).join(', ')}.` : `Personne ne trade ${actif} à cet étage. Change d'étage en haut à droite.`; }
+  if (/meilleur|top|champion/.test(t)) { const b = E.res[0]; return `Le meilleur du jour, c'est ${b.a.setup} sur ${b.a.paire} : ${fmt(b.r)}. Je veux le même sérieux chez tout le monde.`; }
+  if (/pire|nul|mauvais|perd/.test(t)) { const b = E.res[E.res.length - 1]; return `Le plus en difficulté : ${b.a.setup} sur ${b.a.paire}, ${fmt(b.r)}. ${b.r < -20 ? 'Je le mettrais en pause pour aujourd’hui.' : 'Rien de grave pour l’instant, on surveille.'}`; }
+  if (/risque|expos|ouvert/.test(t)) { const parActif = {}; E.ouv.forEach((a) => { parActif[a.paire] = (parActif[a.paire] || 0) + 1; }); const trop = Object.entries(parActif).filter(([, n]) => n >= 3); return `${E.ouv.length} positions ouvertes, latent ${fmt(E.latent)}. ${trop.length ? `Attention : ${trop.map(([n, k]) => `${k} positions sur ${n}`).join(', ')}, c'est le même risque répété.` : 'Le risque est bien réparti entre les actifs.'}`; }
+  if (/conseil|faire|plan|strat/.test(t)) return E.tot < -50 ? "Journée difficile : on coupe les bots en perte et on ne cherche pas à se refaire. La règle d'or, c'est de protéger le capital." : E.tot > 50 ? 'Belle journée. Sécurise : mets en pause et laisse courir seulement les positions déjà gagnantes.' : 'Journée calme. On reste discipliné : une cassure nette, un stop, et pas plus de 1 % de risque par trade.';
+  if (/bilan|résumé|resume|point|comment|ça va|ca va|journée|journee/.test(t)) return `Point du jour, étage ${ETAGES[S.etage].nom} : clôturés ${fmt(clos)}, ouverts ${fmt(E.latent)} sur ${E.ouv.length} positions, total ${fmt(E.tot)}. ${pause ? 'Les bots sont en pause.' : `${A.length - E.ouv.length} bots attendent un signal.`}`;
+  if (/bonjour|salut|hello|yo/.test(t)) return 'Bonjour. Bienvenue au bureau. Demande-moi le bilan, le meilleur bot, le risque, ou le nom d’un bot pour son rapport.';
+  return "Je n'ai pas compris. Essaie : « bilan », « meilleur bot », « risque », « US30 », « Gap NY », « pause » ou « ferme tout ».";
+}
+function fermerTout() {
+  let n = 0, total = 0;
+  A.filter((a) => a.pos).forEach((a) => { const p = P[a.paire], v = pnlDe(a); clos += v; total += v; n++; a.trades.push({ h: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), sens: a.pos.sens, entree: a.pos.entree, sortie: p.px, pnl: v, raison: 'CEO' }); a.pos = null; a.etat = 'retour'; });
+  courbe.push(clos); log(`CEO : ${n} position(s) fermée(s), ${fmt(total)}`, total >= 0 ? 'up' : 'down'); majListe();
+  return n ? `C'est fait : ${n} position(s) fermée(s) pour ${fmt(total)}. Tout le monde au salon.` : "Il n'y a aucune position ouverte.";
+}
+function majPause() { const b = $('#ceo-pause'); b.textContent = pause ? '▶ Reprendre' : '⏸ Pause'; log(pause ? 'CEO : les bots sont en pause' : 'CEO : les bots reprennent'); }
+function ouvrirCEO() { ceoUI.hidden = false; if (!fil.children.length) dire('c', repondre('bonjour')); $('#ceo-q').focus(); }
+$('#ceo-x').addEventListener('click', () => { ceoUI.hidden = true; });
+$('#ceo-f').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#ceo-q'), q = i.value.trim(); if (!q) return; dire('m', q); i.value = ''; setTimeout(() => dire('c', repondre(q)), 350); });
+$('#ceo-btns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'ceo-pause') { const q = pause ? 'reprendre' : 'pause'; dire('m', b.textContent.replace(/^\S+\s/, '')); dire('c', repondre(q)); return; } dire('m', b.textContent); dire('c', repondre(b.dataset.q)); });
+$('#ceo-open').addEventListener('click', ouvrirCEO);
+
+// clic sur un personnage dans la 3D : son rapport (ou le CEO)
 const ray = new THREE.Raycaster(); let downAt = null;
 cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 cv.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
+  if (ray.intersectObject(ceo, true).length) return ouvrirCEO();
   const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
   if (hit) { const a = A.find((x) => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; }); if (a) ouvrirRapport(a); }
 });
