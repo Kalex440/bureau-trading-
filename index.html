@@ -379,9 +379,11 @@ plante(-30, -16); plante(-14, 16); plante(30, -16);
   box(1.5, 1.4, 1.5, or, .1, 5.3, 0, g); box(.7, .6, .8, or, .95, 5.1, 0, g); box(.15, .18, .1, M(0x111111), 1.32, 5.25, 0, g); // tête, museau, truffe
   [.55, -.55].forEach((z) => box(.35, .45, .4, or, 0, 6.1, z, g)); // oreilles rondes
   box(.18, .18, .05, M(0x111111), .86, 5.55, .35, g); box(.18, .18, .05, M(0x111111), .86, 5.55, -.35, g); // yeux
-  const bg = box(.6, 1.9, .6, or, .3, 5.2, 1.25, g); bg.rotation.x = -.5; bg.rotation.z = -.2; // bras levé, prêt à frapper
-  const bd = box(.6, 1.7, .6, or, .5, 3.6, -1.2, g); bd.rotation.z = .6; // autre bras vers l'avant
-  g.position.set(27, 0, 15); g.rotation.y = -2.4; scene.add(g);
+  [1, -1].forEach((s) => { // les deux pattes avant levées au-dessus de la tête, griffes en avant
+    const bras = box(.6, 2.2, .6, or, .25, 5.5, s * 1.35, g); bras.rotation.x = s * -.55; bras.rotation.z = -.2;
+    box(.75, .55, .75, or, .5, 6.55, s * 1.95, g); // patte (main)
+  });
+  g.position.set(27, 0, 15); g.rotation.y = -.95; scene.add(g);
 }
 
 // --- Postes de travail : 3 rangées de 4
