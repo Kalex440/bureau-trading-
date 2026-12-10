@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bureau de trading</title>
-<meta name="claude:search" content="Bureau de trading en 3D isométrique, sombre avec des contours néon jaunes, où des agents en voxel quittent le salon pour s'asseoir à un poste quand leur stratégie ouvre une position, puis reviennent se reposer. Grand écran de résultats, horloges des sessions de marché, citation du jour d'un grand trader, CEO avec qui discuter, taureau doré, deux étages (forex MT5 et indices). Simulation avec argent fictif.">
+<meta name="claude:search" content="Bureau de trading en 3D isométrique, sombre avec des contours néon jaunes, où des agents en voxel quittent le salon pour s'asseoir à un poste quand leur stratégie ouvre une position, puis reviennent se reposer. Grand écran de résultats, horloges des sessions de marché, citation du jour d'un grand trader, CEO avec qui discuter, taureau doré, salle de repos avec cadres de Warren Buffett, Steve Jobs et Jim Rohn, bots OPR, deux étages (forex MT5 et indices). Simulation avec argent fictif.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 /* VOICE: salle de marché la nuit, sobre et nerveuse
@@ -79,7 +79,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 #agents i{width:8px;height:8px;border-radius:50%;background:#555}
 #agents li.op i{background:var(--neon);box-shadow:0 0 6px var(--neon)}
 #agents li.marche i{background:#7cc4ff}
-#agents span small{display:block;color:var(--dim);font-size:10px}#agents .nm{display:block}#agents .dol{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--neon);color:#111;font:700 11px 'JetBrains Mono',monospace;margin-left:4px;vertical-align:1px}
+#agents span small{display:block;color:var(--dim);font-size:10px}#agents .nm{display:block}#agents li.opr{background:rgba(214,92,255,.12);border:1px solid rgba(214,92,255,.5)}#agents .tagopr{background:#d65cff;color:#fff;border-radius:6px;padding:1px 6px;font-size:10px;font-weight:800}#agents .dol{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--neon);color:#111;font:700 11px 'JetBrains Mono',monospace;margin-left:4px;vertical-align:1px}
 .up{color:var(--up)}.down{color:var(--down)}
 #log{list-style:none;margin:0;padding:0;font-size:11px;overflow:auto;flex:1;min-height:0}
 #log li{padding:4px 0;border-bottom:1px dashed #23252d;display:flex;gap:8px}
@@ -183,7 +183,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 <section id="ceo" hidden aria-label="Discussion avec le CEO">
   <div class="ceo-h"><span class="ceo-av">★</span><span><b>Le CEO</b><small>Bureau de direction · à côté du logo K</small></span><button id="ceo-x" type="button" aria-label="Fermer">✕</button></div>
   <div id="ceo-fil" aria-live="polite"></div>
-  <div id="ceo-btns"><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
+  <div id="ceo-btns"><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="opr">Mes bots OPR</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
   <form id="ceo-f"><input id="ceo-q" type="text" placeholder="Pose ta question au CEO…" aria-label="Message au CEO" autocomplete="off"><button type="submit">Envoyer</button></form>
 </section>
 <div id="citation" hidden role="dialog" aria-label="Citation du jour"><div class="lbl">CITATION DU JOUR</div><p style="margin:0"></p><small></small><button class="cacher" type="button" aria-label="Fermer" onclick="this.parentNode.hidden=true">✕</button></div>
@@ -238,11 +238,28 @@ neon(RW + 1, .14, RCX, .05, RZ1 + .5); neon(.14, RD + 1, RX1 + .5, .05, RCZ); ne
   const t = toile(512, 128), g = t.g; g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#7cc4ff'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 120);
   g.fillStyle = '#7cc4ff'; g.font = '700 54px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SALLE DE REPOS', 256, 66); t.t.needsUpdate = true;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshBasicMaterial({ map: t.t })); m.position.set(RCX - 2, 5.7, RZ0 + .3); scene.add(m);
-  const tv = toile(320, 180), h = tv.g; h.fillStyle = '#0d1a2b'; h.fillRect(0, 0, 320, 180); const gr = h.createLinearGradient(0, 0, 0, 180); gr.addColorStop(0, '#1e3c72'); gr.addColorStop(1, '#f6a75a'); h.fillStyle = gr; h.fillRect(8, 8, 304, 164); h.fillStyle = '#fff'; h.font = '700 26px Space Grotesk, sans-serif'; h.textAlign = 'center'; h.fillText('Pause café ☕', 160, 96); tv.t.needsUpdate = true;
-  const e = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.4), new THREE.MeshBasicMaterial({ map: tv.t })); e.position.set(RX1 - .3, 3.6, RCZ - 2); e.rotation.y = -Math.PI / 2; scene.add(e); box(.2, 3.6, 6.3, M(0x0b0b0e), RX1 - .2, 3.6, RCZ - 2);
 }
+const cadres = [];
+// « Hall of fame » : trois cadres sur le mur de droite de la salle de repos (silhouette, nom, citation)
+[['Warren Buffett', 'Investisseur', 'Le prix, c’est ce que tu paies. La valeur, c’est ce que tu obtiens.', '#ffd21f'],
+ ['Steve Jobs', 'Fondateur d’Apple', 'Restez affamés, restez fous.', '#7cc4ff'],
+ ['Jim Rohn', 'Auteur et conférencier', 'La discipline est le pont entre les objectifs et leur réalisation.', '#3ddc84']].forEach(([nom, role, cit, col], k) => {
+  const t = toile(600, 440), g = t.g;
+  g.fillStyle = '#101218'; g.fillRect(0, 0, 600, 440); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, 590, 430);
+  g.fillStyle = col; g.globalAlpha = .18; g.beginPath(); g.arc(300, 112, 78, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = col; g.beginPath(); g.arc(300, 92, 34, 0, 7); g.fill(); g.beginPath(); g.ellipse(300, 175, 62, 42, 0, Math.PI, 0); g.fill(); // silhouette
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 46px Space Grotesk, sans-serif'; g.fillText(nom, 300, 252);
+  g.fillStyle = '#8e92a3'; g.font = '500 22px Space Grotesk, sans-serif'; g.fillText(role.toUpperCase(), 300, 284);
+  g.fillStyle = '#eceef4'; let fs = 28; g.font = `600 ${fs}px Space Grotesk, sans-serif`; const mots = ('« ' + cit + ' »').split(' '), L = []; let l = '';
+  mots.forEach((m) => { const e = l ? l + ' ' + m : m; if (g.measureText(e).width > 520) { L.push(l); l = m; } else l = e; }); L.push(l);
+  L.forEach((x, i) => g.fillText(x, 300, 330 + i * 36)); t.t.needsUpdate = true;
+  const z = RZ0 + 5 + k * 7;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.4), new THREE.MeshBasicMaterial({ map: t.t })); m.position.set(RX1 - .7, 4.2, z); m.rotation.y = -Math.PI / 2; scene.add(m); m.userData = { nom, role, cit }; cadres.push(m);
+  box(.12, 4.7, 6.3, M(0x0b0b0e), RX1 - .5, 4.2, z);
+  const spot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(col), transparent: true, opacity: .25, depthWrite: false, blending: THREE.AdditiveBlending })); spot.scale.set(8, 6, 1); spot.position.set(RX1 - .9, 4.2, z); scene.add(spot);
+});
 box(14, .05, 9, M(0x2f4a6b, { roughness: 1 }), RCX - 1, .07, RCZ + 1); // tapis
-box(2.8, 1, 9, M(0x4a5a7a), RX1 - 2.4, .5, RCZ - 2); box(.8, 1.8, 9, M(0x4a5a7a), RX1 - 1.2, 1.2, RCZ - 2); // canapé face à la télé
+box(2.8, 1, 9, M(0x4a5a7a), RX1 - 2.4, .5, RCZ - 2); box(.8, 1.8, 9, M(0x4a5a7a), RX1 - 1.2, 1.2, RCZ - 2); // canapé face aux cadres
 [[RCX - 6, RZ0 + 4], [RCX - 3, RZ0 + 3.2], [RCX - 7.5, RZ1 - 3]].forEach(([x, z], k) => { const p = new THREE.Mesh(new THREE.SphereGeometry(1.2, 14, 10), M([0xff8a65, 0x9fe3c1, 0xb48cff][k])); p.scale.y = .6; p.position.set(x, .7, z); scene.add(p); }); // poufs
 box(5, .15, 2.8, M(0x1f6b9c), RCX + 2, 1.5, RZ0 + 4); box(5.1, .5, .05, M(0xffffff), RCX + 2, 1.8, RZ0 + 4); box(.3, 1.5, .3, M(0x222), RCX + .5, .75, RZ0 + 4); box(.3, 1.5, .3, M(0x222), RCX + 3.5, .75, RZ0 + 4); // ping-pong
 box(6, 1.8, 1.6, M(0x2c2e36), RX0 + 4, .9, RZ0 + 1.2); box(6, .1, 1.8, M(0xd9d4c8), RX0 + 4, 1.85, RZ0 + 1.2); box(.8, 1, .8, M(0x9aa3b5), RX0 + 2.5, 2.4, RZ0 + 1.2); // coin café
@@ -358,6 +375,152 @@ function bonhomme(col) {
   box(.18, .18, .05, M(0x111111), -.35, 3.05, .66, g); box(.18, .18, .05, M(0x111111), .35, 3.05, .66, g);
   scene.add(g); return g;
 }
+// --- Bots OPR : la stratégie de Kendji (rectangle de la bougie de 18h30, cassure, pullback, TP1 1R puis stop à l'entrée, TP2 2R)
+const VIOLET = '#d65cff', T_BOUGIE = 6, MAX_ATTENTE = 16, MAX_SEANCE = 32;
+const heureOPR = (n) => { const t = 18 * 60 + 30 + n * 15; return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}h${String(t % 60).padStart(2, '0')}`; };
+// pupitre OPR réservé, sous le grand écran, néon violet
+const postesOPR = [6, 15].map((x, k) => {
+  const z = -14.2, boisV = M(0x2a1f33);
+  box(6.4, .2, 2.8, boisV, x, 1.5, z); box(.2, 1.5, 2.6, pietM, x - 3, .75, z); box(.2, 1.5, 2.6, pietM, x + 3, .75, z);
+  const nv = new THREE.MeshBasicMaterial({ color: VIOLET }); box(6.6, .1, .1, nv, x, 1.42, z + 1.42); box(6.6, .1, .1, nv, x, .05, z + 2.2);
+  const halo = new THREE.Mesh(new THREE.BoxGeometry(7.2, .6, 3.8), new THREE.MeshBasicMaterial({ color: VIOLET, transparent: true, opacity: .1, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.set(x, .3, z + .6); scene.add(halo);
+  const ecrans = [-1.4, 1.4].map((dx) => { const t = toile(220, 140); const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.65), new THREE.MeshBasicMaterial({ map: t.t })); m.position.set(x + dx, 2.75, z - .7); scene.add(m); box(2.7, 1.75, .12, pietM, x + dx, 2.75, z - .78); return t; });
+  box(1.6, 1.4, 1.6, M(0x3a2350), x, .7, z + 2); box(1.6, 1.8, .3, M(0x3a2350), x, 1.9, z + 2.8);
+  const etiq = toile(512, 96); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: etiq.t, transparent: true, depthWrite: false })); s.scale.set(7, 7 * 96 / 512, 1); s.position.set(x, 4.6, z - .5); scene.add(s);
+  return { x, z, ecrans, etiq, s, agent: null, opr: true };
+});
+function badgeOPR(paire) {
+  const t = toile(320, 110), g = t.g;
+  g.fillStyle = VIOLET; rr(g, 4, 8, 312, 94, 47); g.fill(); g.fillStyle = '#fff'; g.font = '800 46px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('◆ OPR ' + paire, 160, 57); t.t.needsUpdate = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false, depthTest: false })); s.scale.set(4.6, 4.6 * 110 / 320, 1); s.position.set(0, 5.4, 0); s.renderOrder = 7; return s;
+}
+function creerOPR(paire, k) {
+  const g = bonhomme(0xd65cff);
+  const cape = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, .12, 24), new THREE.MeshBasicMaterial({ color: VIOLET, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending })); cape.position.y = .06; g.add(cape); // anneau lumineux au sol
+  box(1.7, .35, 1.5, new THREE.MeshBasicMaterial({ color: 0xffd21f }), 0, 3.75, 0, g); // bandeau doré
+  g.add(badgeOPR(paire));
+  const spot = { x: RX1 - 3, z: RZ1 - 3 - k * 3 }; g.position.set(spot.x, 0, spot.z);
+  return { g, setup: 'Bot OPR ' + paire, opr: true, paire, etat: 'aller', spot, poste: postesOPR[k], pos: null, pnl: 0, trades: [], attente: 0,
+    seance: 1, phase: 'ref', bougies: [], cur: null, ref: null, dir: 0, niv: null, tp1: false, note: 'trace la bougie de référence', seances: [] };
+}
+function noterSeance(a, txt) { a.seances.push({ n: a.seance, txt, res: a.trades.filter((t) => t.seance === a.seance).reduce((s, t) => s + t.pnl, 0) }); a.seances = a.seances.slice(-12); }
+function finSeance(a, txt) { if (a.phase === 'fini') return; noterSeance(a, txt); a.phase = 'fini'; a.note = txt; a.pauseBougies = 6; a.etat = 'retour'; log(`${a.setup} · séance ${a.seance} terminée : ${txt}`); }
+function sortieOPR(a, part, raison) {
+  const p = P[a.paire], lots = a.pos.lots * part, v = (p.px - a.pos.entree) * a.pos.sens * lots * p.val;
+  clos += v; courbe.push(clos); if (courbe.length > 200) courbe.shift();
+  a.trades.push({ h: heureOPR(a.bougies.length), sens: a.pos.sens, entree: a.pos.entree, sortie: p.px, pnl: v, raison, seance: a.seance });
+  log(`${a.setup} · ${raison} à ${p.px.toFixed(p.dec)} ${fmt(v)}`, v >= 0 ? 'up' : 'down');
+  a.pos.lots -= lots; if (a.pos.lots <= 1e-9) a.pos = null;
+}
+function oprTick(a) {
+  const p = P[a.paire], px = p.px;
+  if (a.phase === 'fini') { return; }
+  if (a.pos) { // gestion de la position à chaque tick
+    const n = a.niv, d = a.pos.sens;
+    if (d * (px - n.stop) <= 0) { sortieOPR(a, 1, a.tp1 ? 'stop à l’entrée' : 'stop'); finSeance(a, a.tp1 ? 'TP1 pris, reste sorti à l’entrée' : 'stop touché (−1R)'); return; }
+    if (!a.tp1 && d * (px - n.tp1) >= 0) { a.tp1 = true; sortieOPR(a, .5, 'TP1 · 1R (moitié)'); n.stop = n.e; a.note = 'TP1 pris, stop remonté à l’entrée'; }
+    if (a.pos && d * (px - n.tp2) >= 0) { sortieOPR(a, 1, 'TP2 · 2R'); finSeance(a, 'TP1 et TP2 touchés (+1,5R)'); return; }
+  }
+  a.cur ||= { o: px, h: px, l: px, c: px, n: 0 };
+  const c = a.cur; c.h = Math.max(c.h, px); c.l = Math.min(c.l, px); c.c = px;
+  if (++c.n < T_BOUGIE) return;
+  a.bougies.push(c); a.cur = null; const nb = a.bougies.length;
+  if (a.phase === 'ref') { a.ref = { haut: c.h, bas: c.l }; a.phase = 'cassure'; a.note = 'attend une clôture hors du rectangle'; log(`${a.setup} · rectangle de 18h30 tracé : ${c.l.toFixed(p.dec)} – ${c.h.toFixed(p.dec)}`); return; }
+  if (a.phase === 'cassure') {
+    if (c.c < a.ref.bas || c.c > a.ref.haut) { a.dir = c.c < a.ref.bas ? -1 : 1; a.phase = 'pullback'; a.note = `cassure du ${a.dir < 0 ? 'bas' : 'haut'} à ${heureOPR(nb - 1)}, attend le pullback`; log(`${a.setup} · cassure du ${a.dir < 0 ? 'bas' : 'haut'} : on attend le pullback`); }
+    else if (nb > MAX_ATTENTE) finSeance(a, 'pas de cassure nette : pas de trade');
+    return;
+  }
+  if (a.phase === 'pullback') {
+    const bord = a.dir < 0 ? a.ref.bas : a.ref.haut, autre = a.dir < 0 ? a.ref.haut : a.ref.bas;
+    if (a.dir * (c.c - autre) < 0 && (a.dir < 0 ? c.c > a.ref.haut : c.c < a.ref.bas)) { a.dir = -a.dir; a.note = 'plan B : cassure de l’autre côté, attend le pullback'; log(`${a.setup} · plan B : cassure du ${a.dir < 0 ? 'bas' : 'haut'}`); return; }
+    const touche = a.dir < 0 ? c.h >= bord : c.l <= bord, rejet = a.dir < 0 ? c.c < bord : c.c > bord;
+    if (touche && rejet) {
+      const e = c.c; let stop = a.dir < 0 ? c.h + p.vol : c.l - p.vol; let R = Math.abs(e - stop); if (R < p.vol * 2) { R = p.vol * 2; stop = e - a.dir * R; }
+      a.niv = { e, stop, stop0: stop, tp1: e + a.dir * R, tp2: e + a.dir * 2 * R, R }; a.tp1 = false;
+      a.pos = { sens: a.dir, entree: e, lots: 1, tp: 1e12, sl: 1e12 }; a.phase = 'position'; a.note = `${a.dir < 0 ? 'vente' : 'achat'} au pullback, à ${e.toFixed(p.dec)}`;
+      log(`${a.setup} · ${a.dir < 0 ? 'vente' : 'achat'} à ${e.toFixed(p.dec)} · stop ${stop.toFixed(p.dec)} · TP1 ${a.niv.tp1.toFixed(p.dec)} · TP2 ${a.niv.tp2.toFixed(p.dec)}`);
+    } else if (nb > MAX_ATTENTE) finSeance(a, 'pas de pullback propre : pas de trade');
+    return;
+  }
+  if (a.phase === 'position' && nb >= MAX_SEANCE && a.pos) { sortieOPR(a, 1, 'clôture fin de séance'); finSeance(a, 'clôturé en fin de séance'); }
+}
+function oprRepos(a) { // pause entre deux séances, puis nouvelle bougie de 18h30
+  if (a.phase !== 'fini' || a.etat !== 'repos' || pause) return;
+  if (--a.pauseBougies > 0) return;
+  a.seance++; a.phase = 'ref'; a.bougies = []; a.cur = null; a.ref = null; a.niv = null; a.dir = 0; a.note = 'trace la bougie de référence'; a.etat = 'aller';
+  log(`${a.setup} · séance ${a.seance} : retour au pupitre OPR pour la bougie de 18h30`);
+}
+function dessinerOPR(t, a) {
+  const { g, c } = t, W = c.width, H = c.height, p = P[a.paire], B = [...a.bougies, ...(a.cur ? [a.cur] : [])];
+  g.fillStyle = '#0b0710'; g.fillRect(0, 0, W, H);
+  if (!B.length) { g.fillStyle = VIOLET; g.font = '700 18px JetBrains Mono'; g.fillText('OPR · attente 18h30', 12, H / 2); t.t.needsUpdate = true; return; }
+  const vals = B.flatMap((b) => [b.h, b.l]).concat(a.niv ? [a.niv.stop0, a.niv.tp2] : []), mx = Math.max(...vals), mn = Math.min(...vals), y = (v) => 8 + (mx - v) / (mx - mn || 1) * (H - 16), w = (W - 16) / Math.max(12, B.length);
+  if (a.ref) { g.fillStyle = 'rgba(214,92,255,.18)'; g.strokeStyle = VIOLET; g.setLineDash([5, 4]); g.fillRect(8, y(a.ref.haut), W - 16, y(a.ref.bas) - y(a.ref.haut)); g.strokeRect(8, y(a.ref.haut), W - 16, y(a.ref.bas) - y(a.ref.haut)); g.setLineDash([]); }
+  B.forEach((b, i) => { const x = 8 + i * w + w / 2; g.strokeStyle = g.fillStyle = b.c >= b.o ? '#3ddc84' : '#ff4d5e'; g.beginPath(); g.moveTo(x, y(b.h)); g.lineTo(x, y(b.l)); g.stroke(); g.fillRect(x - w * .3, y(Math.max(b.o, b.c)), w * .6, Math.max(2, Math.abs(y(b.o) - y(b.c)))); });
+  if (a.niv) [[a.niv.stop, '#ff4d5e'], [a.niv.e, '#ffffff'], [a.niv.tp1, '#3ddc84'], [a.niv.tp2, '#3ddc84']].forEach(([v, col]) => { g.strokeStyle = col; g.beginPath(); g.moveTo(8, y(v)); g.lineTo(W - 8, y(v)); g.stroke(); });
+  t.t.needsUpdate = true;
+}
+function etiquetteOPR(pst, a) {
+  const { g } = pst.etiq; g.clearRect(0, 0, 512, 96);
+  if (!a) { pst.s.material.opacity = 0; return; } pst.s.material.opacity = 1;
+  const v = a.pos ? pnlDe(a) : null, col = v === null ? VIOLET : v >= 0 ? '#3ddc84' : '#ff4d5e';
+  g.fillStyle = 'rgba(20,8,28,.94)'; rr(g, 4, 10, 504, 76, 38); g.fill(); g.lineWidth = 4; g.strokeStyle = VIOLET; g.stroke();
+  g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = '700 26px Space Grotesk, sans-serif';
+  const etat = a.pos ? `${a.pos.sens > 0 ? 'ACHAT' : 'VENTE'} ${fmt(v).replace(' $', '$')}` : a.phase === 'cassure' ? 'ATTEND LA CASSURE' : a.phase === 'pullback' ? 'ATTEND LE PULLBACK' : a.phase === 'ref' ? 'BOUGIE 18H30' : 'SÉANCE FINIE';
+  g.fillText(`◆ OPR ${a.paire}`, 26, 48); g.fillStyle = col; g.textAlign = 'right'; g.fillText(etat, 490, 48); g.textAlign = 'left';
+  pst.etiq.t.needsUpdate = true;
+}
+function rapportOPR(a) {
+  const p = P[a.paire], d = p.dec, B = [...a.bougies], tr = a.trades, res = tr.reduce((s, t) => s + t.pnl, 0);
+  const seancesTradees = new Set(tr.map((t) => t.seance)), gagnees = [...seancesTradees].filter((n) => tr.filter((t) => t.seance === n).reduce((s, t) => s + t.pnl, 0) > 0).length;
+  const etapes = [
+    ['Tracer le rectangle de la bougie de 18h30', !!a.ref, a.ref ? `haut ${prix(a.ref.haut, d)}, bas ${prix(a.ref.bas, d)}` : 'en cours'],
+    ['Attendre une clôture hors du rectangle', a.dir !== 0 && a.phase !== 'cassure', a.dir ? `cassure du ${a.dir < 0 ? 'bas : vente' : 'haut : achat'}` : 'pas encore'],
+    ['Attendre le pullback et la bougie de rejet, entrer à sa clôture', !!a.niv, a.niv ? `entrée ${prix(a.niv.e, d)}` : 'pas encore'],
+    ['Stop derrière le pullback, TP1 à 1R : moitié + stop à l’entrée', a.tp1, a.niv ? `stop ${prix(a.niv.stop0, d)}, TP1 ${prix(a.niv.tp1, d)}` : '—'],
+    ['TP2 à 2R', a.phase === 'fini' && /TP2/.test(a.note), a.niv ? `TP2 ${prix(a.niv.tp2, d)}` : '—'],
+  ];
+  // graphique avec les vraies bougies de la séance
+  let svg = '<p>La bougie de 18h30 est en train de se former.</p>';
+  if (B.length) {
+    const W = 760, H = 280, vals = B.flatMap((b) => [b.h, b.l]).concat(a.niv ? [a.niv.stop0, a.niv.tp2] : []), mx = Math.max(...vals), mn = Math.min(...vals), y = (v) => 20 + (mx - v) / (mx - mn || 1) * (H - 50), w = (W - 140) / Math.max(12, B.length), X = (i) => 30 + i * w + w / 2;
+    const lig = (v, lab, col, dash) => `<line x1="30" x2="${W - 110}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="6 5"' : ''}/><text x="${W - 104}" y="${y(v) + 4}" fill="${col}" class="rp-m">${lab} ${prix(v, d)}</text>`;
+    svg = `<svg viewBox="0 0 ${W} ${H + 10}" role="img" aria-label="Bougies de 15 minutes de la séance OPR avec le rectangle de 18h30">
+      ${a.ref ? `<rect x="24" y="${y(a.ref.haut)}" width="${W - 140}" height="${y(a.ref.bas) - y(a.ref.haut)}" fill="#ecdcfb" stroke="#9b3fd1" stroke-width="2" stroke-dasharray="7 5" rx="4"/><text x="26" y="${y(a.ref.haut) - 6}" fill="#9b3fd1" class="rp-m">Haut ${prix(a.ref.haut, d)}</text><text x="26" y="${y(a.ref.bas) + 16}" fill="#9b3fd1" class="rp-m">Bas ${prix(a.ref.bas, d)}</text>` : ''}
+      ${B.map((b, i) => { const col = b.c >= b.o ? '#159a6c' : '#d64545'; return `<line x1="${X(i)}" x2="${X(i)}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${col}" stroke-width="2"/><rect x="${X(i) - w * .32}" y="${y(Math.max(b.o, b.c))}" width="${w * .64}" height="${Math.max(3, Math.abs(y(b.o) - y(b.c)))}" fill="${col}" rx="2"/>`; }).join('')}
+      ${a.niv ? lig(a.niv.stop0, 'Stop', '#d64545') + lig(a.niv.e, 'Entrée', '#141a2e') + lig(a.niv.tp1, 'TP1', '#159a6c', true) + lig(a.niv.tp2, 'TP2', '#159a6c') : ''}
+      ${B.map((_, i) => (i % 2 ? '' : `<text x="${X(i)}" y="${H + 6}" text-anchor="middle" class="rp-m" fill="#4b5675">${heureOPR(i)}</text>`)).join('')}</svg>`;
+  }
+  const hist = [...a.seances].reverse().map((s) => `<tr><td class="rp-m">n° ${s.n}</td><td>${esc(s.txt)}</td><td class="rp-m ${s.res > 0 ? 'rp-up' : s.res < 0 ? 'rp-down' : ''}">${s.res ? fmt(s.res) : '—'}</td></tr>`).join('');
+  const html = `
+  <div class="rp-head" style="background:linear-gradient(120deg,#3a0f5c,#7a2bb5)"><div class="rp-in">
+    <div class="rp-kick">Ta stratégie OPR · étage ${esc(ETAGES[S.etage].nom)} · séance simulée n° ${a.seance}</div>
+    <h2>◆ Bot OPR · ${esc(a.paire)}</h2>
+    <div class="rp-pills"><span class="rp-pill"><i style="background:${VIOLET}"></i>${esc(a.note)}</span><span class="rp-pill">Bougie de référence : 18h30 (bougies de 15 min)</span><span class="rp-pill">Heure de la séance : ${heureOPR(B.length)}</span>${a.pos ? `<span class="rp-pill"><i style="background:#ffd21f"></i>${a.pos.sens > 0 ? 'Achat' : 'Vente'} à ${prix(a.pos.entree, d)} : ${fmt(pnlDe(a))}</span>` : ''}</div>
+  </div><button class="rp-x" type="button" aria-label="Fermer le rapport">✕</button></div>
+  <div class="rp-in rp-body">
+    <div class="rp-alerte" style="background:#f4e9fd;border-color:#b46be0"><h3 style="color:#7a2bb5">Ce bot suit tes règles, pas le hasard</h3>
+      <p>Il trace le rectangle de la bougie de 18h30, attend une <b>clôture</b> hors du rectangle, puis le <b>pullback</b> avec une bougie de rejet. Stop derrière le pullback, <b>TP1 à 1R</b> (moitié sécurisée, stop à l'entrée), <b>TP2 à 2R</b>. Un seul trade par séance. Le plan B (cassure de l'autre côté) est géré automatiquement.</p></div>
+    <h3 class="rp-h" style="color:#7a2bb5">Bilan du bot</h3>
+    <div class="rp-tiles">
+      <div class="rp-t"><small>SÉANCES</small><b>${a.seances.length}</b><span>terminées</span></div>
+      <div class="rp-t"><small>SÉANCES TRADÉES</small><b>${seancesTradees.size}</b><span>les autres : pas de signal propre</span></div>
+      <div class="rp-t"><small>SÉANCES GAGNANTES</small><b>${seancesTradees.size ? Math.round(gagnees / seancesTradees.size * 100) + ' %' : '—'}</b><span>${gagnees}/${seancesTradees.size}</span></div>
+      <div class="rp-t"><small>RÉSULTAT</small><b class="${res >= 0 ? 'rp-up' : 'rp-down'}">${fmt(res)}</b><span>${tr.length} sortie(s)</span></div>
+    </div>
+    <h3 class="rp-h" style="color:#7a2bb5">Séance en cours</h3>
+    <div class="rp-card"><div class="rp-svg">${svg}</div>
+      <ol class="rp-steps">${etapes.map(([t, ok, det]) => `<li>${ok ? '✅ ' : ''}<b>${esc(t)}</b> · ${esc(det)}</li>`).join('')}</ol></div>
+    <h3 class="rp-h" style="color:#7a2bb5">Historique des séances</h3>
+    ${hist ? `<div class="rp-tab"><table><thead><tr><th>Séance</th><th>Ce qui s'est passé</th><th>Résultat</th></tr></thead><tbody>${hist}</tbody></table></div>` : '<p>Première séance en cours.</p>'}
+    <p class="rp-note">Séances accélérées : une bougie de 15 minutes dure environ 4 secondes ici, sur des cours simulés. Le bot teste ta logique, pas le vrai marché. Ce n'est pas un conseil financier.</p>
+  </div>`;
+  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html;
+  dlg.querySelector('.rp-x').onclick = () => fermerRapport();
+  dlg.hidden = false; dlg.querySelector('.rp-doc').scrollTop = 0; dlg.querySelector('.rp-x').focus();
+}
+
 // badge « $ US30 » au-dessus de la tête de chaque agent, couleur selon l'actif
 const COUL_ACTIF = { EURUSD: '#7cc4ff', USDCAD: '#ff8a65', USDJPY: '#ff5d8f', GBPUSD: '#b48cff', US30: '#3ddc84', US100: '#4fa3ff', XAUUSD: '#ffd21f', GER40: '#ff9f1a' };
 const badges = {};
@@ -381,7 +544,7 @@ let A = [], P = {}, clos = 0, courbe = [], journal = [];
 
 function lancerEtage(i) {
   S.etage = i; const E = ETAGES[i];
-  A.forEach((a) => scene.remove(a.g)); postes.forEach((p) => { p.agent = null; p.s.material.opacity = 0; });
+  A.forEach((a) => scene.remove(a.g)); postes.forEach((p) => { p.agent = null; p.s.material.opacity = 0; }); postesOPR.forEach((p) => { p.agent = null; });
   P = {}; E.paires.forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px) }; for (let k = 0; k < 60; k++) pasPrix(P[n]); P[n].ouv = P[n].px; P[n].journee = [P[n].px]; });
   clos = 0; courbe = [0]; journal = [];
   A = E.setups.map((setup, k) => {
@@ -391,6 +554,7 @@ function lancerEtage(i) {
     g.position.set(spot.x, 0, spot.z); g.rotation.y = Math.random() * 6;
     return { g, setup, paire, etat: 'repos', spot, poste: null, pos: null, pnl: 0, trades: [], attente: 2 + Math.random() * 12 };
   });
+  if (i === 1) { const o = ['US100', 'US30'].map((n, k) => creerOPR(n, k)); o.forEach((a) => { a.poste.agent = a; }); A = [...o, ...A]; }
   document.querySelectorAll('.floor').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.f === i)));
   log(`Étage ${String(i + 1).padStart(2, '0')} · ${E.nom} : ${A.length} agents arrivés au bureau`);
   majListe();
@@ -439,7 +603,7 @@ function majListe() {
     A.forEach((a) => {
       const li = document.createElement('li'); li.tabIndex = 0; li.title = 'Ouvrir le rapport de ' + a.setup;
       li.innerHTML = '<i></i><span><span class="nm"></span><small></small></span><b class="mono"></b>';
-      li.querySelector('.nm').textContent = a.setup;
+      li.querySelector('.nm').textContent = a.setup; if (a.opr) { li.classList.add('opr'); const o = document.createElement('span'); o.className = 'tagopr'; o.textContent = '◆ OPR'; li.querySelector('.nm').prepend(o, ' '); }
       if (['US30', 'US100', 'GER40'].includes(a.paire)) { const d = document.createElement('span'); d.className = 'dol'; d.textContent = '$'; d.title = 'Trade ' + a.paire; li.querySelector('.nm').append(' ', d); }
       li.addEventListener('click', () => { Object.assign(camT, { tx: a.g.position.x, tz: a.g.position.z, rad: 60 }); ouvrirRapport(a); });
       li.addEventListener('keydown', (e) => { if (e.key === 'Enter') li.click(); });
@@ -447,8 +611,8 @@ function majListe() {
     });
   }
   A.forEach((a, k) => {
-    const li = $ag.children[k]; li.className = a.pos ? 'op' : a.etat === 'repos' ? '' : 'marche';
-    li.querySelector('small').textContent = `${a.paire} · ${a.pos ? 'en opération' : a.etat === 'repos' ? 'au repos' : 'se déplace'}`;
+    const li = $ag.children[k]; li.className = (a.pos ? 'op' : a.etat === 'repos' ? '' : 'marche') + (a.opr ? ' opr' : '');
+    li.querySelector('small').textContent = a.opr ? `${heureOPR(a.bougies.length)} · ${a.note}` : `${a.paire} · ${a.pos ? 'en opération' : a.etat === 'repos' ? 'au repos' : 'se déplace'}`;
     const v = a.pos ? pnlDe(a) : null, b = li.querySelector('b'); b.textContent = v === null ? '' : fmt(v); b.className = 'mono ' + (v === null ? '' : v >= 0 ? 'up' : 'down');
   });
   const op = A.filter((a) => a.pos).length; $('#nOp').textContent = op; $('#nRep').textContent = A.length - op; $('#agTot').textContent = A.length;
@@ -479,6 +643,7 @@ $('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-
 function tickSim() {
   Object.values(P).forEach(pasPrix);
   A.forEach((a) => {
+    if (a.opr) { if (a.etat === 'poste') oprTick(a); else if (a.phase === 'fini' && a.etat === 'repos') oprRepos(a); return; }
     if (a.etat === 'repos' && !pause && (a.attente -= 1) <= 0) {
       const libre = postes.filter((p) => !p.agent); if (!libre.length) { a.attente = 5; return; }
       a.poste = libre[Math.floor(Math.random() * libre.length)]; a.poste.agent = a; a.etat = 'aller';
@@ -532,14 +697,15 @@ function loop(now) {
     if (d > .15) { const v = Math.min(d, dt * 7); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); g.position.y = calme ? 0 : Math.abs(Math.sin(now / 90 + k)) * .25; }
     else {
       g.position.y = 0;
-      if (a.etat === 'aller') asseoir(a);
-      else if (a.etat === 'retour') { a.etat = 'repos'; a.attente = 6 + Math.random() * 20; if (a.poste) { a.poste.agent = null; a.poste.s.material.opacity = 0; a.poste = null; } }
+      if (a.etat === 'aller') { if (a.opr) a.etat = 'poste'; else asseoir(a); }
+      else if (a.etat === 'retour') { a.etat = 'repos'; a.attente = 6 + Math.random() * 20; if (a.poste && !a.opr) { a.poste.agent = null; a.poste.s.material.opacity = 0; a.poste = null; } }
       if (a.etat === 'poste') g.rotation.y = Math.PI;
       else if (a.etat === 'repos' && !calme) g.rotation.y += Math.sin(now / 1500 + k) * .003;
     }
   });
   if (acc2 > .5) {
     acc2 = 0;
+    postesOPR.forEach((pst) => { const a = pst.agent; etiquetteOPR(pst, a && a.etat === 'poste' ? a : null); pst.ecrans.forEach((t, k) => (a ? (k ? dessinerEcran(t, P[a.paire], a.pos ? a.pos.sens : 0) : dessinerOPR(t, a)) : dessinerEcran(t, P[ETAGES[S.etage].paires[k][0]], 0))); });
     postes.forEach((p) => { const a = p.agent; if (a && a.pos) dessinerEtiquette(p, a); p.ecrans.forEach((t, k) => dessinerEcran(t, P[a ? a.paire : ETAGES[S.etage].paires[(postes.indexOf(p) + k) % 4][0]], a && a.pos ? a.pos.sens : 0)); });
     const { ouv, tot } = dessinerMur(); majHorloges();
     const v = S.mode === 'clos' ? clos : S.mode === 'ouv' ? ouv : tot;
@@ -596,6 +762,7 @@ function niveaux(a, sens) {
   return { haut: rH, bas: rB, entree: u(e), stop: u(s), tp1: u(e + sens * R), tp2: u(e + sens * 2 * R) };
 }
 function ouvrirRapport(a) {
+  if (a.opr) return rapportOPR(a);
   const E = ETAGES[S.etage], p = P[a.paire], d = p.dec, ref = versReunion(HREF[S.etage].tz, HREF[S.etage].h, HREF[S.etage].m);
   const pente = (p.px - p.hist[Math.max(0, p.hist.length - 30)]) / p.vol, sens = pente < -1.5 ? -1 : pente > 1.5 ? 1 : (pente < 0 ? -1 : 1), net = Math.abs(pente) > 1.5;
   const varJ = (p.px / p.ouv - 1) * 100, hi = Math.max(...p.journee), lo = Math.min(...p.journee), atr = (hi - lo) / p.vol;
@@ -689,6 +856,7 @@ function repondre(q) {
     for (const [i, Et] of ETAGES.entries()) { const n = Et.paires.map((x) => x[0]).find((n) => t.includes(n.toLowerCase()) || (n === 'GER40' && t.includes('ger30')) || (n === 'US100' && t.includes('nas'))); if (n && i !== S.etage) { const qui = Et.setups.filter((_, k) => Et.paires[k % Et.paires.length][0] === n); return `${n} se trade à l'étage ${String(i + 1).padStart(2, '0')} (${Et.nom}) : ${qui.join(', ')}. Change d'étage en haut à droite pour les voir.`; } }
   }
   if (actif) { const l = A.filter((a) => a.paire === actif); return l.length ? `Sur ${actif}, ${l.length} bots travaillent : ${l.map((a) => `${a.setup} (${a.pos ? 'en opération, ' + fmt(pnlDe(a)) : 'au repos'})`).join(', ')}.` : `Personne ne trade ${actif} à cet étage. Change d'étage en haut à droite.`; }
+  if (/opr|ma strat/.test(t)) { const o = A.filter((a) => a.opr); return o.length ? o.map((a) => `${a.setup} : ${a.note}${a.pos ? ', ' + fmt(pnlDe(a)) : ''} (séance ${a.seance}, total ${fmt(a.trades.reduce((s, x) => s + x.pnl, 0))})`).join('. ') + '.' : 'Les bots OPR travaillent à l’étage 02, au pupitre violet sous le grand écran. Change d’étage en haut à droite.'; }
   if (/meilleur|top|champion/.test(t)) { const b = E.res[0]; return `Le meilleur du jour, c'est ${b.a.setup} sur ${b.a.paire} : ${fmt(b.r)}. Je veux le même sérieux chez tout le monde.`; }
   if (/pire|nul|mauvais|perd/.test(t)) { const b = E.res[E.res.length - 1]; return `Le plus en difficulté : ${b.a.setup} sur ${b.a.paire}, ${fmt(b.r)}. ${b.r < -20 ? 'Je le mettrais en pause pour aujourd’hui.' : 'Rien de grave pour l’instant, on surveille.'}`; }
   if (/risque|expos|ouvert/.test(t)) { const parActif = {}; E.ouv.forEach((a) => { parActif[a.paire] = (parActif[a.paire] || 0) + 1; }); const trop = Object.entries(parActif).filter(([, n]) => n >= 3); return `${E.ouv.length} positions ouvertes, latent ${fmt(E.latent)}. ${trop.length ? `Attention : ${trop.map(([n, k]) => `${k} positions sur ${n}`).join(', ')}, c'est le même risque répété.` : 'Le risque est bien réparti entre les actifs.'}`; }
@@ -717,7 +885,8 @@ cv.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
   if (ray.intersectObject(ceo, true).length) return ouvrirCEO();
-  if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
+  const cad = ray.intersectObjects(cadres)[0]; if (cad) { const u = cad.object.userData, d = $('#citation'); d.querySelector('.lbl').textContent = u.role.toUpperCase(); d.querySelector('p').textContent = '« ' + u.cit + ' »'; d.querySelector('small').textContent = '— ' + u.nom; d.hidden = false; return; }
+  if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); d.querySelector('.lbl').textContent = 'CITATION DU JOUR'; d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
   const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
   if (hit) { const a = A.find((x) => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; }); if (a) ouvrirRapport(a); }
 });
