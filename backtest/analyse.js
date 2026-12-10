@@ -238,6 +238,5 @@
   }
   function fermer() { salle.hidden = true; clearInterval(etat.horloge); clearInterval(etat.minuteur); document.getElementById('ouvrirAnalyse')?.focus(); }
   window.ouvrirAnalyse = ouvrir;
-  document.getElementById('ouvrirAnalyse')?.addEventListener('click', ouvrir);
   if (location.hash === '#analyse') ouvrir();
 })();

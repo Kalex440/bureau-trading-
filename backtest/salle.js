@@ -374,6 +374,5 @@
   }
   function fermer() { arreterLecture(); salle.hidden = true; document.getElementById('ouvrirBacktest')?.focus(); }
   window.ouvrirBacktest = ouvrir;
-  document.getElementById('ouvrirBacktest')?.addEventListener('click', ouvrir);
   if (location.hash === '#backtest') ouvrir();
 })();
