@@ -205,7 +205,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   <div class="grand-h"><b>GRAND ÉCRAN · ÉTAGE 02</b><button class="ebtn" type="button" data-ecran="US100" aria-pressed="true">US100</button><button class="ebtn" type="button" data-ecran="US30" aria-pressed="false">US30</button><button class="ebtn" type="button" id="grandX" aria-label="Fermer">✕</button></div>
   <canvas id="grandCv" role="img" aria-label="Graphique en chandeliers japonais, cours simulé"></canvas>
 </div></div>
-<div id="citation" hidden role="dialog" aria-label="Citation du jour"><div class="lbl">CITATION DU JOUR</div><p style="margin:0"></p><small></small><button class="cacher" type="button" aria-label="Fermer" onclick="this.parentNode.hidden=true">✕</button></div>
+<div id="citation" hidden role="dialog" aria-label="Citation du jour"><div class="lbl">CITATION DU JOUR</div><p style="margin:0"></p><small></small><div id="portraitBox" hidden style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><label class="ebtn" style="border-color:var(--line);display:inline-flex;align-items:center">🖼 Changer l’image<input id="portraitFile" type="file" accept="image/*" hidden></label><button class="ebtn" type="button" id="portraitReset" style="border-color:var(--line)">Remettre la silhouette</button><span id="portraitMsg" style="color:var(--dim);font-size:12px;align-self:center"></span></div><button class="cacher" type="button" aria-label="Fermer" onclick="this.parentNode.hidden=true">✕</button></div>
 <div id="rapport" hidden role="dialog" aria-modal="true" aria-label="Rapport du bot"><div class="rp-doc"></div></div>
 
 <canvas id="scene" aria-label="Bureau de trading en 3D : postes de travail, salon, écran mural de résultats et horloges des sessions"></canvas>
@@ -264,16 +264,25 @@ const cadres = [];
  ['Steve Jobs', 'Fondateur d’Apple', 'Restez affamés, restez fous.', '#7cc4ff'],
  ['Jim Rohn', 'Auteur et conférencier', 'La discipline est le pont entre les objectifs et leur réalisation.', '#3ddc84']].forEach(([nom, role, cit, col], k) => {
   const t = toile(600, 440), g = t.g;
-  g.fillStyle = '#101218'; g.fillRect(0, 0, 600, 440); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, 590, 430);
-  g.fillStyle = col; g.globalAlpha = .18; g.beginPath(); g.arc(300, 112, 78, 0, 7); g.fill(); g.globalAlpha = 1;
-  g.fillStyle = col; g.beginPath(); g.arc(300, 92, 34, 0, 7); g.fill(); g.beginPath(); g.ellipse(300, 175, 62, 42, 0, Math.PI, 0); g.fill(); // silhouette
-  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 46px Space Grotesk, sans-serif'; g.fillText(nom, 300, 252);
-  g.fillStyle = '#8e92a3'; g.font = '500 22px Space Grotesk, sans-serif'; g.fillText(role.toUpperCase(), 300, 284);
-  g.fillStyle = '#eceef4'; let fs = 28; g.font = `600 ${fs}px Space Grotesk, sans-serif`; const mots = ('« ' + cit + ' »').split(' '), L = []; let l = '';
-  mots.forEach((m) => { const e = l ? l + ' ' + m : m; if (g.measureText(e).width > 520) { L.push(l); l = m; } else l = e; }); L.push(l);
-  L.forEach((x, i) => g.fillText(x, 300, 330 + i * 36)); t.t.needsUpdate = true;
+  const dessiner = (img) => {
+    g.textAlign = 'left'; g.fillStyle = '#101218'; g.fillRect(0, 0, 600, 440); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, 590, 430);
+    if (img) { // image choisie par l'utilisateur, recadrée en cercle
+      g.save(); g.beginPath(); g.arc(300, 118, 96, 0, 7); g.clip(); const r = Math.max(192 / img.width, 192 / img.height); g.drawImage(img, 300 - img.width * r / 2, 118 - img.height * r / 2, img.width * r, img.height * r); g.restore();
+      g.strokeStyle = col; g.lineWidth = 6; g.beginPath(); g.arc(300, 118, 96, 0, 7); g.stroke();
+    } else {
+      g.fillStyle = col; g.globalAlpha = .18; g.beginPath(); g.arc(300, 112, 78, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = col; g.beginPath(); g.arc(300, 92, 34, 0, 7); g.fill(); g.beginPath(); g.ellipse(300, 175, 62, 42, 0, Math.PI, 0); g.fill(); // silhouette
+    }
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 46px Space Grotesk, sans-serif'; g.fillText(nom, 300, 262);
+    g.fillStyle = '#8e92a3'; g.font = '500 22px Space Grotesk, sans-serif'; g.fillText(role.toUpperCase(), 300, 292);
+    g.fillStyle = '#eceef4'; g.font = '600 28px Space Grotesk, sans-serif'; const mots = ('« ' + cit + ' »').split(' '), L = []; let l = '';
+    mots.forEach((m) => { const e = l ? l + ' ' + m : m; if (g.measureText(e).width > 520) { L.push(l); l = m; } else l = e; }); L.push(l);
+    L.forEach((x, i) => g.fillText(x, 300, 336 + i * 34)); t.t.needsUpdate = true;
+  };
+  const charger = () => { let src = null; try { src = localStorage.getItem('bureau.portrait.' + nom); } catch (e) { } if (!src) return dessiner(null); const im = new Image(); im.onload = () => dessiner(im); im.onerror = () => dessiner(null); im.src = src; };
+  charger();
   const z = RZ0 + 5 + k * 7;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.4), new THREE.MeshBasicMaterial({ map: t.t })); m.position.set(RX1 - .7, 4.2, z); m.rotation.y = -Math.PI / 2; scene.add(m); m.userData = { nom, role, cit }; cadres.push(m);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.4), new THREE.MeshBasicMaterial({ map: t.t })); m.position.set(RX1 - .7, 4.2, z); m.rotation.y = -Math.PI / 2; scene.add(m); m.userData = { nom, role, cit, charger }; cadres.push(m);
   box(.12, 4.7, 6.3, M(0x0b0b0e), RX1 - .5, 4.2, z);
   const spot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(col), transparent: true, opacity: .25, depthWrite: false, blending: THREE.AdditiveBlending })); spot.scale.set(8, 6, 1); spot.position.set(RX1 - .9, 4.2, z); scene.add(spot);
 });
@@ -941,6 +950,21 @@ $('#grandX').addEventListener('click', () => { $grand.hidden = true; });
 $('#ecranZoom').addEventListener('click', ouvrirGrand);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $grand.hidden = true; });
 
+// image choisie par l'utilisateur pour un cadre de la salle de repos (gardée dans ce navigateur)
+let cadreActif = null;
+$('#portraitFile').addEventListener('change', (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !cadreActif) return;
+  const im = new Image(), url = URL.createObjectURL(f);
+  im.onload = () => {
+    const r = Math.min(1, 400 / Math.max(im.width, im.height)), cv2 = document.createElement('canvas'); cv2.width = Math.round(im.width * r); cv2.height = Math.round(im.height * r);
+    cv2.getContext('2d').drawImage(im, 0, 0, cv2.width, cv2.height); URL.revokeObjectURL(url);
+    try { localStorage.setItem('bureau.portrait.' + cadreActif.nom, cv2.toDataURL('image/jpeg', .85)); $('#portraitMsg').textContent = 'Image enregistrée sur cet appareil.'; } catch (err) { $('#portraitMsg').textContent = 'Impossible d’enregistrer l’image ici.'; }
+    cadreActif.charger();
+  };
+  im.onerror = () => { $('#portraitMsg').textContent = 'Ce fichier n’est pas une image lisible.'; };
+  im.src = url;
+});
+$('#portraitReset').addEventListener('click', () => { if (!cadreActif) return; try { localStorage.removeItem('bureau.portrait.' + cadreActif.nom); } catch (e) { } cadreActif.charger(); $('#portraitMsg').textContent = 'Silhouette remise.'; });
 // clic sur un personnage dans la 3D : son rapport (ou le CEO)
 const ray = new THREE.Raycaster(); let downAt = null;
 cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
@@ -949,8 +973,8 @@ cv.addEventListener('pointerup', (e) => {
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
   if (ray.intersectObject(ceo, true).length) return ouvrirCEO();
   if (S.etage === 1 && ray.intersectObject(ecranM).length) return ouvrirGrand();
-  const cad = ray.intersectObjects(cadres)[0]; if (cad) { const u = cad.object.userData, d = $('#citation'); d.querySelector('.lbl').textContent = u.role.toUpperCase(); d.querySelector('p').textContent = '« ' + u.cit + ' »'; d.querySelector('small').textContent = '— ' + u.nom; d.hidden = false; return; }
-  if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); d.querySelector('.lbl').textContent = 'CITATION DU JOUR'; d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
+  const cad = ray.intersectObjects(cadres)[0]; if (cad) { const u = cad.object.userData, d = $('#citation'); cadreActif = u; d.querySelector('.lbl').textContent = u.role.toUpperCase(); d.querySelector('p').textContent = '« ' + u.cit + ' »'; d.querySelector('small').textContent = '— ' + u.nom; $('#portraitBox').hidden = false; d.hidden = false; return; }
+  if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); $('#portraitBox').hidden = true; d.querySelector('.lbl').textContent = 'CITATION DU JOUR'; d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
   const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
   if (hit) { const a = A.find((x) => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; }); if (a) ouvrirRapport(a); }
 });
