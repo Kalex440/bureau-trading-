@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bureau de trading</title>
-<meta name="claude:search" content="Bureau de trading en 3D isométrique, sombre avec des contours néon jaunes, où des agents en voxel quittent le salon pour s'asseoir à un poste quand leur stratégie ouvre une position, puis reviennent se reposer. Grand écran de résultats, horloges des sessions de marché, taureau doré, deux étages (forex MT5 et indices). Simulation avec argent fictif.">
+<meta name="claude:search" content="Bureau de trading en 3D isométrique, sombre avec des contours néon jaunes, où des agents en voxel quittent le salon pour s'asseoir à un poste quand leur stratégie ouvre une position, puis reviennent se reposer. Grand écran de résultats, horloges des sessions de marché, citation du jour d'un grand trader, CEO avec qui discuter, taureau doré, deux étages (forex MT5 et indices). Simulation avec argent fictif.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 /* VOICE: salle de marché la nuit, sobre et nerveuse
@@ -55,8 +55,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 .etat{margin-top:12px;font-size:12px;color:var(--dim)}.etat b{color:var(--ink)}
 .note{position:fixed;left:16px;bottom:12px;z-index:4;font-size:11px;color:var(--dim);max-width:60vw}
 </style>
-<section class="hud" aria-label="Résultats du jour">
-  <div class="lbl" id="bigLbl">CLÔTURÉS AUJOURD'HUI</div>
+<button id="montrerHud" class="montrer" type="button" hidden aria-label="Afficher les résultats">☰ Résultats</button>
+<section class="hud" id="hud" aria-label="Résultats du jour">
+  <div class="lbl hud-top"><span id="bigLbl">CLÔTURÉS AUJOURD'HUI</span><button class="cacher" id="cacherHud" type="button" aria-label="Cacher les résultats" title="Cacher">✕</button></div>
   <div class="big mono" id="big">+0,00 $</div>
   <div class="seg" id="mode" role="group" aria-label="Résultat affiché">
     <button type="button" data-m="clos" aria-pressed="true">Clôturés</button>
@@ -88,7 +89,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 .box h2 span{display:flex;gap:8px;align-items:baseline}
 .cacher{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;width:32px;height:32px;cursor:pointer;flex:none;margin:-6px -4px 0 8px}
 .cacher:hover,#montrer:hover{border-color:var(--neon);color:var(--neon)}
-.side.ferme{display:none}
+.side.ferme,.hud.ferme{display:none}
+.hud-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#montrerHud{position:fixed;left:16px;top:84px;z-index:4;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-weight:700;cursor:pointer}
+#citation{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:12;width:min(560px,calc(100vw - 32px));background:var(--pan);border:1px solid var(--neon);border-radius:14px;padding:16px 48px 16px 18px;font-size:17px}
+#citation[hidden]{display:none}#citation small{display:block;color:var(--neon);font-weight:700;margin-top:8px}#citation .lbl{color:var(--dim);font-size:11px;letter-spacing:.1em;margin-bottom:6px}
+#citation button{position:absolute;right:10px;top:10px}
 #montrer{position:fixed;right:16px;top:84px;z-index:4;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-weight:700;cursor:pointer}
 @media(max-width:860px){#montrer{top:auto;bottom:8px;right:8px}}
 @media(max-width:860px){
@@ -111,7 +117,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
     <ul id="log" aria-live="polite"></ul>
   </section>
 </aside>
-<p class="note">Simulation · cours et résultats fictifs, argent fictif · pas un conseil financier · touche un agent pour son rapport, le CEO pour lui parler · glisser pour tourner, molette pour zoomer</p>
+<p class="note">Simulation · cours et résultats fictifs, argent fictif · pas un conseil financier · touche un agent pour son rapport, le CEO pour lui parler, la citation pour la lire · glisser pour tourner, molette pour zoomer</p>
 
 <style>
 #rapport{position:fixed;inset:0;z-index:20;background:rgba(5,6,10,.6);display:grid;place-items:center;padding:16px}
@@ -180,6 +186,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   <div id="ceo-btns"><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
   <form id="ceo-f"><input id="ceo-q" type="text" placeholder="Pose ta question au CEO…" aria-label="Message au CEO" autocomplete="off"><button type="submit">Envoyer</button></form>
 </section>
+<div id="citation" hidden role="dialog" aria-label="Citation du jour"><div class="lbl">CITATION DU JOUR</div><p style="margin:0"></p><small></small><button class="cacher" type="button" aria-label="Fermer" onclick="this.parentNode.hidden=true">✕</button></div>
 <div id="rapport" hidden role="dialog" aria-modal="true" aria-label="Rapport du bot"><div class="rp-doc"></div></div>
 
 <canvas id="scene" aria-label="Bureau de trading en 3D : postes de travail, salon, écran mural de résultats et horloges des sessions"></canvas>
@@ -224,7 +231,7 @@ neon(FW, .1, 0, 1.25, -z0); neon(.1, FD, -x0, 1.25, 0);
 const SESS = [['SYDNEY', 'Australia/Sydney'], ['TOKYO', 'Asia/Tokyo'], ['LONDRES', 'Europe/London'], ['NEW YORK', 'America/New_York']];
 const horloges = SESS.map(([nom, tz], k) => {
   const t = toile(256, 128); const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshBasicMaterial({ map: t.t }));
-  m.position.set(-26 + k * 5.6, 5.4, z0 + .7); scene.add(m); box(5.3, 2.8, .15, M(0x0b0b0e), -26 + k * 5.6, 5.4, z0 + .58); return { t, nom, tz };
+  m.position.set(-28.6 + k * 5.4, 5.4, z0 + .7); scene.add(m); box(5.2, 2.7, .15, M(0x0b0b0e), -28.6 + k * 5.4, 5.4, z0 + .58); return { t, nom, tz };
 });
 function majHorloges() {
   horloges.forEach(({ t, nom, tz }) => {
@@ -240,6 +247,41 @@ const ecran = toile(1024, 360);
 const ecranM = new THREE.Mesh(new THREE.PlaneGeometry(22, 7.7), new THREE.MeshBasicMaterial({ map: ecran.t }));
 ecranM.position.set(10, 3.9, z0 + .7); scene.add(ecranM);
 box(22.6, 8.3, .2, M(0x0b0b0e), 10, 3.9, z0 + .5);
+let panneauCitation = null, citationDuJour = null;
+// --- Panneau « citation du jour » sur le mur du fond, entre les horloges et l'écran (change chaque jour)
+const CITATIONS = [
+  ['Ne te concentre pas sur l’argent à gagner ; protège d’abord ce que tu as.', 'Paul Tudor Jones'],
+  ['Le marché n’a jamais tort ; les opinions, souvent.', 'Jesse Livermore'],
+  ['Les éléments d’un bon trading : couper ses pertes, couper ses pertes, et couper ses pertes.', 'Ed Seykota'],
+  ['Règle n° 1 : ne jamais perdre d’argent. Règle n° 2 : ne jamais oublier la règle n° 1.', 'Warren Buffett'],
+  ['Si tu ne mises pas, tu ne peux pas gagner. Si tu perds tous tes jetons, tu ne peux plus miser.', 'Larry Hite'],
+  ['Ce qui compte n’est pas d’avoir raison ou tort, mais combien tu gagnes quand tu as raison et combien tu perds quand tu as tort.', 'George Soros'],
+  ['Il n’y a rien de nouveau à Wall Street.', 'Jesse Livermore'],
+  ['Sois craintif quand les autres sont avides, et avide quand les autres sont craintifs.', 'Warren Buffett'],
+  ['Les perdants font des moyennes à la baisse sur leurs pertes.', 'Paul Tudor Jones'],
+  ['Gagnant ou perdant, chacun obtient du marché ce qu’il veut vraiment.', 'Ed Seykota'],
+  ['Sache ce que tu possèdes, et sache pourquoi tu le possèdes.', 'Peter Lynch'],
+  ['À court terme, le marché est une machine à voter ; à long terme, une balance.', 'Benjamin Graham'],
+  ['Tout peut arriver.', 'Mark Douglas'],
+];
+const jourAn = (() => { const d = new Date(), d0 = new Date(d.getFullYear(), 0, 0); return Math.floor((d - d0) / 864e5); })();
+{
+  const [txt, auteur] = CITATIONS[jourAn % CITATIONS.length];
+  const t = toile(720, 540), g = t.g;
+  g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 720, 540);
+  g.strokeStyle = '#ffd21f'; g.lineWidth = 8; g.strokeRect(6, 6, 708, 528);
+  g.fillStyle = '#ffd21f'; g.font = '600 26px JetBrains Mono, monospace'; g.fillText('CITATION DU JOUR · ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).toUpperCase(), 40, 62);
+  g.font = '700 110px Space Grotesk, sans-serif'; g.fillText('“', 34, 170);
+  let fs = 46; const lignes = () => { g.font = `700 ${fs}px Space Grotesk, sans-serif`; const mots = txt.split(' '), L = []; let l = ''; mots.forEach((m) => { const e = l ? l + ' ' + m : m; if (g.measureText(e).width > 630) { L.push(l); l = m; } else l = e; }); L.push(l); return L; };
+  let L = lignes(); while (L.length * fs * 1.25 > 290 && fs > 26) { fs -= 2; L = lignes(); }
+  g.fillStyle = '#eceef4'; L.forEach((l, k) => g.fillText(l, 44, 170 + k * fs * 1.25));
+  g.fillStyle = '#ffd21f'; g.font = '700 34px Space Grotesk, sans-serif'; g.fillText('— ' + auteur, 44, 490);
+  g.fillStyle = '#8e92a3'; g.font = '400 18px Space Grotesk, sans-serif'; g.textAlign = 'right'; g.fillText('traduit de l’anglais', 680, 492);
+  t.t.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 4.95), new THREE.MeshBasicMaterial({ map: t.t }));
+  m.position.set(-5.6, 3.9, z0 + .7); scene.add(m); box(6.9, 5.25, .15, M(0x0b0b0e), -5.6, 3.9, z0 + .58);
+  panneauCitation = m; citationDuJour = [txt, auteur];
+}
 const logo = toile(256, 256); { const g = logo.g; g.strokeStyle = '#ffd21f'; g.lineWidth = 14; g.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; g.lineTo(128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110); } g.closePath(); g.stroke(); g.fillStyle = '#ffd21f'; g.font = '700 120px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 128, 136); logo.t.needsUpdate = true; }
 const logoM = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: logo.t, transparent: true })); logoM.position.set(x0 + .3, 4, -6); logoM.rotation.y = Math.PI / 2; scene.add(logoM);
 
@@ -395,6 +437,13 @@ function panneau(ouvert) {
 $('#cacher').addEventListener('click', () => panneau(false));
 $('#montrer').addEventListener('click', () => panneau(true));
 try { if (localStorage.getItem('bureau.panneau') === '0') panneau(false); } catch (e) { }
+function hud(ouvert) {
+  $('#hud').classList.toggle('ferme', !ouvert); $('#montrerHud').hidden = ouvert;
+  try { localStorage.setItem('bureau.hud', ouvert ? '1' : '0'); } catch (e) { }
+}
+$('#cacherHud').addEventListener('click', () => hud(false));
+$('#montrerHud').addEventListener('click', () => hud(true));
+try { if (localStorage.getItem('bureau.hud') === '0') hud(false); } catch (e) { }
 function majJournal() {
   const ul = $('#log'); ul.innerHTML = '';
   journal.forEach((j) => { const li = document.createElement('li'); const t = document.createElement('time'); t.textContent = j.h; const s = document.createElement('span'); s.textContent = j.txt; if (j.cls) s.className = j.cls; li.append(t, s); ul.append(li); });
@@ -644,6 +693,7 @@ cv.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
   if (ray.intersectObject(ceo, true).length) return ouvrirCEO();
+  if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
   const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
   if (hit) { const a = A.find((x) => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; }); if (a) ouvrirRapport(a); }
 });
