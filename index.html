@@ -85,6 +85,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 #log time{color:var(--dim);flex:none}
 .box.grow{flex:1;min-height:120px;display:flex;flex-direction:column}
 .tog{display:none}
+.box h2 span{display:flex;gap:8px;align-items:baseline}
+.cacher{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;width:32px;height:32px;cursor:pointer;flex:none;margin:-6px -4px 0 8px}
+.cacher:hover,#montrer:hover{border-color:var(--neon);color:var(--neon)}
+.side.ferme{display:none}
+#montrer{position:fixed;right:16px;top:84px;z-index:4;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:860px){#montrer{top:auto;bottom:8px;right:8px}}
 @media(max-width:860px){
   .side{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:auto}
   .side .grow{display:none}
@@ -94,9 +100,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
   .note{display:none}
 }
 </style>
-<aside class="side">
+<button id="montrer" type="button" hidden aria-label="Afficher le panneau des agents">☰ Agents</button>
+<aside class="side" id="side">
   <section class="box" aria-label="Agents">
-    <h2>AGENTS · TOUCHE POUR LE RAPPORT <b id="agTot"></b></h2>
+    <h2><span>AGENTS · TOUCHE POUR LE RAPPORT <b id="agTot"></b></span><button class="cacher" id="cacher" type="button" aria-label="Cacher le panneau des agents" title="Cacher">✕</button></h2>
     <ul id="agents"></ul>
   </section>
   <section class="box grow" aria-label="Journal">
@@ -380,6 +387,14 @@ function majListe() {
   });
   const op = A.filter((a) => a.pos).length; $('#nOp').textContent = op; $('#nRep').textContent = A.length - op; $('#agTot').textContent = A.length;
 }
+// cacher / afficher le panneau des agents (choix retenu sur l'appareil)
+function panneau(ouvert) {
+  $('#side').classList.toggle('ferme', !ouvert); $('#montrer').hidden = ouvert;
+  try { localStorage.setItem('bureau.panneau', ouvert ? '1' : '0'); } catch (e) { }
+}
+$('#cacher').addEventListener('click', () => panneau(false));
+$('#montrer').addEventListener('click', () => panneau(true));
+try { if (localStorage.getItem('bureau.panneau') === '0') panneau(false); } catch (e) { }
 function majJournal() {
   const ul = $('#log'); ul.innerHTML = '';
   journal.forEach((j) => { const li = document.createElement('li'); const t = document.createElement('time'); t.textContent = j.h; const s = document.createElement('span'); s.textContent = j.txt; if (j.cls) s.className = j.cls; li.append(t, s); ul.append(li); });
