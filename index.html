@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bureau de trading</title>
-<meta name="claude:search" content="Bureau de trading en 3D isométrique, sombre avec des contours néon jaunes, où des agents en voxel quittent le salon pour s'asseoir à un poste quand leur stratégie ouvre une position, puis reviennent se reposer. Grand écran de résultats, horloges des sessions de marché, citation du jour d'un grand trader, CEO avec qui discuter, taureau doré, salle de repos avec cadres de Warren Buffett, Steve Jobs et Jim Rohn, bots OPR, deux étages (forex MT5 et indices). Simulation avec argent fictif.">
+<meta name="claude:search" content="Bureau de trading en 3D isométrique, sombre avec des contours néon jaunes, où des agents en voxel quittent le salon pour s'asseoir à un poste quand leur stratégie ouvre une position, puis reviennent se reposer. Grand écran de résultats, horloges des sessions de marché, citation du jour d'un grand trader, CEO avec qui discuter, taureau et ours dorés, salle de repos avec cadres de Warren Buffett, Steve Jobs et Jim Rohn, bots OPR, deux étages (forex MT5 et indices). Simulation avec argent fictif.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 /* VOICE: salle de marché la nuit, sobre et nerveuse
@@ -200,9 +200,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellips
 #grandCv{flex:1;width:100%;min-height:0;display:block}
 @media(max-width:860px){#ecranBar{top:auto;bottom:64px}}
 </style>
-<div id="ecranBar" hidden role="group" aria-label="Grand écran">📺 Grand écran <button class="ebtn" type="button" data-ecran="US100" aria-pressed="true">US100</button><button class="ebtn" type="button" data-ecran="US30" aria-pressed="false">US30</button><button class="ebtn" type="button" id="ecranZoom" aria-label="Voir le graphique en grand">⤢ Agrandir</button></div>
+<div id="ecranBar" role="group" aria-label="Grand écran">📺 Grand écran <span id="ecranBtns" style="display:contents"></span><button class="ebtn" type="button" id="ecranZoom" aria-label="Voir le graphique en grand">⤢ Agrandir</button></div>
 <div id="grand" hidden role="dialog" aria-modal="true" aria-label="Graphique en grand"><div class="grand-box">
-  <div class="grand-h"><b>GRAND ÉCRAN · ÉTAGE 02</b><button class="ebtn" type="button" data-ecran="US100" aria-pressed="true">US100</button><button class="ebtn" type="button" data-ecran="US30" aria-pressed="false">US30</button><button class="ebtn" type="button" id="grandX" aria-label="Fermer">✕</button></div>
+  <div class="grand-h"><b id="grandTitre">GRAND ÉCRAN</b><span id="grandBtns" style="display:contents"></span><button class="ebtn" type="button" id="grandX" aria-label="Fermer">✕</button></div>
   <canvas id="grandCv" role="img" aria-label="Graphique en chandeliers japonais, cours simulé"></canvas>
 </div></div>
 <div id="citation" hidden role="dialog" aria-label="Citation du jour"><div class="lbl">CITATION DU JOUR</div><p style="margin:0"></p><small></small><div id="portraitBox" hidden style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><label class="ebtn" style="border-color:var(--line);display:inline-flex;align-items:center">🖼 Changer l’image<input id="portraitFile" type="file" accept="image/*" hidden></label><button class="ebtn" type="button" id="portraitReset" style="border-color:var(--line)">Remettre la silhouette</button><span id="portraitMsg" style="color:var(--dim);font-size:12px;align-self:center"></span></div><button class="cacher" type="button" aria-label="Fermer" onclick="this.parentNode.hidden=true">✕</button></div>
@@ -370,6 +370,17 @@ plante(-30, -16); plante(-14, 16); plante(30, -16);
   [.45, -.45].forEach((z) => { const c = new THREE.Mesh(new THREE.ConeGeometry(.15, .9, 6), or); c.position.set(2.4, 3.2, z); c.rotation.z = -.6; g.add(c); });
   box(4.4, .4, 2.4, M(0x111114), 0, .2, 0, g);
   g.position.set(-8, 0, 15); g.rotation.y = -.5; scene.add(g);
+}
+{ // ours doré (le marché baissier), même style que le taureau, dans le coin avant droit
+  const or = M(0xe0b23a, { metalness: .35, roughness: .35, emissive: 0x5a3c00, emissiveIntensity: .6 }), g = new THREE.Group();
+  box(3.4, 2, 2, or, 0, 2.2, 0, g); // corps massif
+  box(1.5, 1.4, 1.5, or, 2.1, 2.1, 0, g); box(.8, .6, .8, or, 2.95, 1.9, 0, g); // tête basse et museau
+  box(.18, .18, .1, M(0x111111), 3.36, 2, 0, g); // truffe
+  [.5, -.5].forEach((z) => box(.45, .45, .3, or, 1.9, 3, z, g)); // oreilles rondes
+  [[-1.2, .65], [-1.2, -.65], [1.1, -.65]].forEach(([x, z]) => box(.6, 1.2, .6, or, x, .8, z, g));
+  box(.6, 1.5, .6, or, 1.5, 1.6, .9, g).rotation.z = .9; // patte avant levée, qui frappe vers le bas
+  box(4.8, .4, 2.8, M(0x111114), .4, .2, 0, g);
+  g.position.set(27, 0, 15); g.rotation.y = -2.4; scene.add(g);
 }
 
 // --- Postes de travail : 3 rangées de 4
@@ -564,8 +575,8 @@ function badge(paire) {
   s.scale.set(3.6, 3.6 * 96 / 256, 1); s.position.set(0, 5, 0); s.renderOrder = 5; return s;
 }
 const ETAGES = [
-  { nom: 'Opérations MT5', paires: [['EURUSD', 1.0842, .00012, 1e5, 4], ['USDCAD', 1.3615, .00014, 73000, 4], ['USDJPY', 151.42, .018, 660, 2], ['GBPUSD', 1.2688, .00015, 1e5, 4]], setups: ['Setup 3.1', 'Setup 3.2', 'Setup 3.3', 'Setup 3.4', 'Cassure H1', 'Retour M30', 'Confluence H4', 'Range Asie', 'Londres open', 'NY open', 'Tendance D1', 'Scalp M15', 'Moyenne 50', 'RSI 30/70'] },
-  { nom: 'Indices et or', paires: [['US30', 38950, 9, 1, 0], ['US100', 17620, 6, 1, 1], ['XAUUSD', 2318.4, .6, 100, 2], ['GER40', 18210, 5, 1.08, 1]], setups: ['Gap NY', 'Cassure 9h30', 'Or tendance', 'Pullback EMA', 'Ouverture DAX', 'VWAP', 'Range 1h', 'Momentum', 'Fade extrêmes', 'Breakout news', 'Swing D1', 'Scalp 5 min', 'ATR stop', 'Retest'] },
+  { nom: 'Opérations MT5', ecrans: ['US500'], extra: [['US500', 5480, 1.8, 1, 1]], paires: [['EURUSD', 1.0842, .00012, 1e5, 4], ['USDCAD', 1.3615, .00014, 73000, 4], ['USDJPY', 151.42, .018, 660, 2], ['GBPUSD', 1.2688, .00015, 1e5, 4]], setups: ['Setup 3.1', 'Setup 3.2', 'Setup 3.3', 'Setup 3.4', 'Cassure H1', 'Retour M30', 'Confluence H4', 'Range Asie', 'Londres open', 'NY open', 'Tendance D1', 'Scalp M15', 'Moyenne 50', 'RSI 30/70'] },
+  { nom: 'Indices et or', ecrans: ['US100', 'US30'], paires: [['US30', 38950, 9, 1, 0], ['US100', 17620, 6, 1, 1], ['XAUUSD', 2318.4, .6, 100, 2], ['GER40', 18210, 5, 1.08, 1]], setups: ['Gap NY', 'Cassure 9h30', 'Or tendance', 'Pullback EMA', 'Ouverture DAX', 'VWAP', 'Range 1h', 'Momentum', 'Fade extrêmes', 'Breakout news', 'Swing D1', 'Scalp 5 min', 'ATR stop', 'Retest'] },
 ];
 const S = { etage: 0, mode: 'clos', mini: 0 };
 let A = [], P = {}, clos = 0, courbe = [], journal = [];
@@ -574,6 +585,7 @@ function lancerEtage(i) {
   S.etage = i; const E = ETAGES[i];
   A.forEach((a) => scene.remove(a.g)); postes.forEach((p) => { p.agent = null; p.s.material.opacity = 0; }); postesOPR.forEach((p) => { p.agent = null; });
   P = {}; E.paires.forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px) }; for (let k = 0; k < 60; k++) pasPrix(P[n]); P[n].ouv = P[n].px; P[n].journee = [P[n].px]; for (let k = 0; k < 240; k++) pasPrix(P[n]); });
+  (E.extra || []).forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px), ecranSeul: true }; P[n].ouv = px; P[n].journee = [px]; for (let k = 0; k < 240; k++) pasPrix(P[n]); });
   clos = 0; courbe = [0]; journal = [];
   A = E.setups.map((setup, k) => {
     const g = bonhomme(COULEURS[k % COULEURS.length]);
@@ -584,7 +596,7 @@ function lancerEtage(i) {
   });
   if (i === 1) { const o = ['US100', 'US30'].map((n, k) => creerOPR(n, k)); o.forEach((a) => { a.poste.agent = a; }); A = [...o, ...A]; }
   document.querySelectorAll('.floor').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.f === i)));
-  $('#ecranBar').hidden = i !== 1; if (i !== 1) $('#grand').hidden = true;
+  S.ecran = E.ecrans[0]; majBoutonsEcran();
   log(`Étage ${String(i + 1).padStart(2, '0')} · ${E.nom} : ${A.length} agents arrivés au bureau`);
   majListe();
 }
@@ -614,7 +626,7 @@ function dessinerEtiquette(p, a) {
 }
 function dessinerMur() {
   const { g } = ecran, W = 1024, H = 360, ouv = A.filter((a) => a.pos).reduce((s, a) => s + pnlDe(a), 0), tot = clos + ouv;
-  if (S.etage === 1 && P[S.ecran]) { dessinerBougies(g, W, H, S.ecran, false); ecran.t.needsUpdate = true; majGrand(); return { ouv, tot }; }
+  if (P[S.ecran]) { dessinerBougies(g, W, H, S.ecran, false); ecran.t.needsUpdate = true; majGrand(); return { ouv, tot }; }
   g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
   g.fillStyle = tot >= 0 ? '#3ddc84' : '#ff4d5e'; g.font = '700 64px Space Grotesk, sans-serif'; g.fillText('US$ ' + fmt(tot).replace(' $', ''), 28, 80);
   g.fillStyle = '#8e92a3'; g.font = '500 24px Space Grotesk, sans-serif'; g.fillText(`${ETAGES[S.etage].nom.toUpperCase()} · RÉSULTAT DU JOUR (FICTIF)`, 30, 118);
@@ -934,7 +946,12 @@ function dessinerBougies(g, W, H, nom, grand) {
   g.fillStyle = col; g.fillRect(W - droite + 2 * k, yp - 13 * k, droite - 6 * k, 26 * k); g.fillStyle = '#07080b'; g.font = `700 ${16 * k}px JetBrains Mono, monospace`; g.fillText(p.px.toFixed(p.dec), W - droite + 8 * k, yp);
   g.textBaseline = 'alphabetic';
 }
-S.ecran = 'US100';
+S.ecran = 'US500';
+function majBoutonsEcran() {
+  const E = ETAGES[S.etage], h = E.ecrans.map((n) => `<button class="ebtn" type="button" data-ecran="${n}" aria-pressed="${n === S.ecran}">${n}</button>`).join('');
+  $('#ecranBtns').innerHTML = h; $('#grandBtns').innerHTML = h; $('#grandTitre').textContent = `GRAND ÉCRAN · ÉTAGE ${String(S.etage + 1).padStart(2, '0')}`;
+  majGrand();
+}
 function choisirEcran(n) { S.ecran = n; document.querySelectorAll('[data-ecran]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ecran === n))); majGrand(); }
 const $grand = $('#grand'), cvG = $('#grandCv');
 function majGrand() {
@@ -945,7 +962,7 @@ function majGrand() {
   dessinerBougies(g, cvG.width, cvG.height, S.ecran, true);
 }
 function ouvrirGrand() { $grand.hidden = false; majGrand(); }
-document.querySelectorAll('[data-ecran]').forEach((b) => b.addEventListener('click', () => choisirEcran(b.dataset.ecran)));
+['#ecranBtns', '#grandBtns'].forEach((s) => $(s).addEventListener('click', (e) => { const b = e.target.closest('[data-ecran]'); if (b) choisirEcran(b.dataset.ecran); }));
 $('#grandX').addEventListener('click', () => { $grand.hidden = true; });
 $('#ecranZoom').addEventListener('click', ouvrirGrand);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $grand.hidden = true; });
@@ -972,7 +989,7 @@ cv.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
   if (ray.intersectObject(ceo, true).length) return ouvrirCEO();
-  if (S.etage === 1 && ray.intersectObject(ecranM).length) return ouvrirGrand();
+  if (ray.intersectObject(ecranM).length) return ouvrirGrand();
   const cad = ray.intersectObjects(cadres)[0]; if (cad) { const u = cad.object.userData, d = $('#citation'); cadreActif = u; d.querySelector('.lbl').textContent = u.role.toUpperCase(); d.querySelector('p').textContent = '« ' + u.cit + ' »'; d.querySelector('small').textContent = '— ' + u.nom; $('#portraitBox').hidden = false; d.hidden = false; return; }
   if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); $('#portraitBox').hidden = true; d.querySelector('.lbl').textContent = 'CITATION DU JOUR'; d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
   const hit = ray.intersectObjects(A.map((a) => a.g), true)[0];
