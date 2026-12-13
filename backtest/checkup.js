@@ -228,6 +228,7 @@
   $('#anAuto').onchange = () => { reg.auto = $('#anAuto').checked; ecrire(CLE_REG, reg); planifier(); };
   $('#anFiches').addEventListener('change', (e) => { const k = e.target.dataset?.mt5; if (!k) return; reg.mt5[k] = parseFloat(String(e.target.value).replace(',', '.')) || 0; ecrire(CLE_REG, reg); afficher(); });
   $('#anMaj').onclick = charger;
+  $('#anCle').onchange = charger; // la clé est enregistrée et utilisée dès qu'on la colle
   $('#anX').onclick = fermer;
   addEventListener('keydown', (e) => { if (!salle.hidden && e.key === 'Escape') { e.stopImmediatePropagation(); fermer(); } }, true);
   addEventListener('resize', () => { if (!salle.hidden) afficher(); });
