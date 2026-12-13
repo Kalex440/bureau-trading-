@@ -1,12 +1,20 @@
 # Bureau de trading
 
-Bureau de trading en 3D : des bots (simulés) tradent le forex et les indices, avec un rapport détaillé par bot.
+Bureau de trading en 3D : des bots (simulés) tradent le forex, les indices et la crypto, avec un rapport détaillé par bot.
 
-L'immeuble : rez-de-chaussée (salles de backtest et d'analyse, cliquables), étage 01 forex, étage 02 indices et or, étage 03 crypto (vide, à aménager), reliés par un ascenseur. L'étage choisi est détaillé, les autres sont en maquette ; bouton « Voir tout l'immeuble » pour la vue d'ensemble.
+L'immeuble : rez-de-chaussée (salles de backtest et d'analyse, cliquables), étage 01 forex, étage 02 indices et or, étage 03 crypto (BTC, ETH, SOL, XRP), reliés par un ascenseur. À l'ouverture on voit tout l'immeuble ; un clic sur un étage (dans l'immeuble ou dans le menu) l'isole et les autres s'effacent ; bouton « Voir tout l'immeuble » pour revenir.
+
+## Cours réels
+
+Les bots et leurs trades restent simulés, mais leurs prix suivent le vrai marché quand une source est branchée (ligne « Cours » à gauche) :
+
+- Crypto (étage 03) : Binance, sans clé (CoinGecko en secours), toutes les 10 s.
+- Forex (étage 01) et or (étage 02) : Twelve Data, avec la clé gratuite saisie dans la salle d'analyse (même clé). Forex toutes les 2 min, or toutes les minutes, seulement pour l'étage affiché et quand l'onglet est visible, pour rester dans les 800 requêtes par jour de l'offre gratuite.
+- US30, US100, GER40, US500 : simulés (non fournis par l'offre gratuite de Twelve Data).
 
 En ligne : https://kalex440.github.io/bureau-trading-/
 
-Simulation : cours, trades et résultats fictifs. Pas un conseil financier.
+Bots, trades et résultats fictifs. Pas un conseil financier.
 
 ## Salle de backtest
 

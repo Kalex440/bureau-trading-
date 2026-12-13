@@ -57,14 +57,14 @@ window.ouvrirSalle = function (nom) {
   <div class="floors" id="floors">
     <button class="floor" data-f="0" type="button" aria-pressed="true"><span class="n">01</span><span><b>Opérations MT5</b><small>Forex · EUR/USD, USD/CAD, USD/JPY</small></span></button>
     <button class="floor" data-f="1" type="button" aria-pressed="false"><span class="n">02</span><span><b>Indices et or</b><small>US30 · US100 · GER40 · XAU/USD</small></span></button>
-    <button class="floor" type="button" disabled aria-disabled="true" title="Étage à aménager" style="opacity:.55;cursor:default"><span class="n">03</span><span><b>Crypto</b><small>Étage vide · bientôt</small></span></button>
+    <button class="floor" data-f="2" type="button" aria-pressed="false"><span class="n">03</span><span><b>Crypto</b><small>BTC · ETH · SOL · XRP</small></span></button>
     <button class="floor" id="ouvrirBacktest" type="button" onclick="ouvrirSalle('backtest')"><span class="n">BT</span><span><b>Salle de backtest</b><small>Rez-de-chaussée · vrais cours</small></span></button>
     <button class="floor" id="ouvrirAnalyse" type="button" onclick="ouvrirSalle('analyse')"><span class="n">AN</span><span><b>Salle d’analyse</b><small>Rez-de-chaussée · check-up 17h45</small></span></button>
   </div>
 </header>
 
 <style>
-.hud{position:fixed;left:16px;top:84px;z-index:4;max-width:340px}
+.hud{position:fixed;left:16px;top:calc(var(--haut, 76px) + 8px);z-index:4;max-width:340px}
 .hud .lbl{color:var(--dim);font-size:11px;letter-spacing:.1em}
 .big{font:700 clamp(32px,4.4vw,48px)/1.05 'Space Grotesk',sans-serif;margin:4px 0 10px;color:var(--up);white-space:nowrap}
 .big.neg{color:var(--down)}
@@ -85,12 +85,13 @@ window.ouvrirSalle = function (nom) {
     <button type="button" data-m="tous" aria-pressed="false">Les deux</button>
   </div>
   <div class="etat">MON BUREAU · <b id="nOp">0</b> en opération · <b id="nRep">0</b> au repos</div>
+  <div class="etat" id="source" aria-live="polite"></div>
   <button id="ceo-open" type="button">★ Parler au CEO</button>
   <button id="vueImmeuble" type="button" aria-pressed="false" style="display:block;margin-top:8px;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:40px">🏢 Voir tout l’immeuble</button>
 </section>
 
 <style>
-.side{position:fixed;right:16px;top:84px;bottom:16px;width:300px;z-index:4;display:flex;flex-direction:column;gap:10px}
+.side{position:fixed;right:16px;top:calc(var(--haut, 76px) + 8px);bottom:16px;width:300px;z-index:4;display:flex;flex-direction:column;gap:10px}
 .box{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px;backdrop-filter:blur(6px)}
 .box h2{margin:0 0 8px;font-size:12px;letter-spacing:.1em;color:var(--dim);font-weight:500;display:flex;justify-content:space-between}
 .box h2 b{color:var(--neon);font-weight:700}
@@ -141,7 +142,7 @@ window.ouvrirSalle = function (nom) {
     <ul id="log" aria-live="polite"></ul>
   </section>
 </aside>
-<p class="note">Simulation · cours et résultats fictifs, argent fictif · pas un conseil financier · touche un agent pour son rapport, le CEO pour lui parler, la citation pour la lire · glisser pour tourner, molette pour zoomer</p>
+<p class="note">Bots, trades et résultats simulés, argent fictif · cours réels quand la source est branchée (voir « Cours » à gauche) · pas un conseil financier · touche un agent pour son rapport, le CEO pour lui parler, la citation pour la lire · glisser pour tourner, molette pour zoomer</p>
 
 <style>
 #rapport{position:fixed;inset:0;z-index:20;background:rgba(5,6,10,.6);display:grid;place-items:center;padding:16px}
@@ -604,6 +605,7 @@ function badge(paire) {
 const ETAGES = [
   { nom: 'Opérations MT5', ecrans: ['US500'], extra: [['US500', 5480, 1.8, 1, 1]], paires: [['EURUSD', 1.0842, .00012, 1e5, 4], ['USDCAD', 1.3615, .00014, 73000, 4], ['USDJPY', 151.42, .018, 660, 2], ['GBPUSD', 1.2688, .00015, 1e5, 4]], setups: ['Setup 3.1', 'Setup 3.2', 'Setup 3.3', 'Setup 3.4', 'Cassure H1', 'Retour M30', 'Confluence H4', 'Range Asie', 'Londres open', 'NY open', 'Tendance D1', 'Scalp M15', 'Moyenne 50', 'RSI 30/70'] },
   { nom: 'Indices et or', ecrans: ['US100', 'US30'], paires: [['US30', 38950, 9, 1, 0], ['US100', 17620, 6, 1, 1], ['XAUUSD', 2318.4, .6, 100, 2], ['GER40', 18210, 5, 1.08, 1]], setups: ['Gap NY', 'Cassure 9h30', 'Or tendance', 'Pullback EMA', 'Ouverture DAX', 'VWAP', 'Range 1h', 'Momentum', 'Fade extrêmes', 'Breakout news', 'Swing D1', 'Scalp 5 min', 'ATR stop', 'Retest'] },
+  { nom: 'Crypto', ecrans: ['BTCUSD', 'ETHUSD'], paires: [['BTCUSD', 97000, 30, 1, 0], ['ETHUSD', 3600, 2.2, 1, 1], ['SOLUSD', 210, .25, 10, 2], ['XRPUSD', 2.3, .003, 1000, 4]], setups: ['Halving cycle', 'Cassure ATH', 'Rebond support', 'Funding négatif', 'Pullback EMA 21', 'Range week-end', 'Ouverture Asie', 'Momentum', 'Dominance BTC', 'Alt season', 'Scalp 5 min', 'Swing H4', 'RSI 30/70', 'Retest'] },
 ];
 const S = { etage: 0, mode: 'clos', mini: 0 };
 let A = [], P = {}, clos = 0, courbe = [], journal = [];
@@ -626,9 +628,74 @@ function lancerEtage(i) {
   document.querySelectorAll('.floor').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.f === i)));
   S.ecran = E.ecrans[0]; majBoutonsEcran();
   log(`Étage ${String(i + 1).padStart(2, '0')} · ${E.nom} : ${A.length} agents arrivés au bureau`);
+  demarrerReel();
   majListe();
 }
-function pasPrix(p) { p.px = Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift();
+// --- Cours réels : les bots restent simulés, mais leurs prix suivent le vrai marché quand une source est branchée.
+// Crypto : Binance (sans clé), CoinGecko en secours. Forex et or : Twelve Data, avec la clé saisie dans la salle d'analyse.
+// Les indices (US30, US100, GER40, US500) restent simulés : l'offre gratuite de Twelve Data ne les fournit pas.
+const REEL = [
+  { src: 'td', ms: 120000, map: { EURUSD: 'EUR/USD', USDCAD: 'USD/CAD', USDJPY: 'USD/JPY', GBPUSD: 'GBP/USD' } },
+  { src: 'td', ms: 60000, map: { XAUUSD: 'XAU/USD' } },
+  { src: 'crypto', ms: 10000, map: { BTCUSD: ['BTCUSDT', 'bitcoin'], ETHUSD: ['ETHUSDT', 'ethereum'], SOLUSD: ['SOLUSDT', 'solana'], XRPUSD: ['XRPUSDT', 'ripple'] } },
+];
+let reelTimer = null, reelMaj = 0, reelSrc = '', reelErr = '';
+const cleTD = () => { try { return JSON.parse(localStorage.getItem('an.cle.v1')) || ''; } catch (e) { return ''; } };
+function appliquerReel(n, px) {
+  const p = P[n]; if (!p || !(px > 0)) return;
+  if (!p.reel) { // premier vrai cours : on recale tout l'historique simulé dessus
+    const d = px - p.px, dec = (v) => v + d;
+    p.hist = p.hist.map(dec); if (p.journee) p.journee = p.journee.map(dec);
+    (p.bg || []).concat(p.cc ? [p.cc] : []).forEach((b) => { b.o += d; b.h += d; b.l += d; b.c += d; });
+    p.ouv += d; p.px = px; A.forEach((a) => { if (a.pos && a.paire === n) a.pos.entree += d; });
+  }
+  p.reel = px;
+}
+async function chercherReel() {
+  const i = S.etage, R = REEL[i]; if (!R || document.hidden) return;
+  try {
+    if (R.src === 'crypto') {
+      let prix = null;
+      try {
+        const r = await fetch('https://api.binance.com/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(Object.values(R.map).map((x) => x[0]))));
+        if (!r.ok) throw new Error('Binance ' + r.status); const j = await r.json(); const t = Object.fromEntries(j.map((x) => [x.symbol, +x.price]));
+        prix = Object.fromEntries(Object.entries(R.map).map(([n, [b]]) => [n, t[b]])); reelSrc = 'Binance';
+      } catch (e) {
+        const r = await fetch('https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&ids=' + Object.values(R.map).map((x) => x[1]).join(','));
+        if (!r.ok) throw new Error('CoinGecko ' + r.status); const j = await r.json();
+        prix = Object.fromEntries(Object.entries(R.map).map(([n, [, g]]) => [n, j[g]?.usd])); reelSrc = 'CoinGecko';
+      }
+      if (i !== S.etage) return; Object.entries(prix).forEach(([n, v]) => appliquerReel(n, v));
+    } else {
+      const k = cleTD(); if (!k) { reelErr = ''; majSource(); return; }
+      const syms = Object.values(R.map);
+      const r = await fetch(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(syms.join(','))}&apikey=${encodeURIComponent(k)}`);
+      const j = await r.json(); if (j.status === 'error' || j.code) throw new Error(j.message || 'erreur Twelve Data');
+      if (i !== S.etage) return; reelSrc = 'Twelve Data';
+      Object.entries(R.map).forEach(([n, sy]) => { const o = syms.length === 1 ? j : j[sy]; if (o && o.status !== 'error') appliquerReel(n, +o.price); });
+    }
+    reelMaj = Date.now(); reelErr = '';
+  } catch (e) { reelErr = !e.message || /fetch|network/i.test(e.message) ? 'connexion impossible, nouvel essai bientôt' : e.message; }
+  majSource();
+}
+function majSource() {
+  const el = $('#source'); if (!el) return; const R = REEL[S.etage], E = ETAGES[S.etage];
+  const reels = E.paires.map((x) => x[0]).filter((n) => P[n] && P[n].reel), sim = Object.keys(P).filter((n) => !reels.includes(n));
+  const age = reelMaj ? Math.round((Date.now() - reelMaj) / 1000) : 0;
+  let t;
+  if (reels.length) t = `COURS · <b style="color:var(--up)">réels</b> (${esc(reelSrc)}) : ${reels.map(esc).join(', ')}${sim.length ? ` · simulés : ${sim.map(esc).join(', ')}` : ''} · il y a ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'}`;
+  else if (R.src === 'td' && !cleTD()) t = `COURS · <b>simulés</b> · pour les vrais cours, mets ta clé Twelve Data dans la <a href="#analyse" style="color:var(--neon)">salle d’analyse</a>`;
+  else t = `COURS · <b>simulés</b> · connexion aux vrais cours en cours…`;
+  if (reelErr) t += ` · <span style="color:var(--down)">${esc(reelErr)}</span>`;
+  el.innerHTML = t;
+}
+function demarrerReel() {
+  clearInterval(reelTimer); reelMaj = 0; reelErr = ''; majSource();
+  chercherReel(); reelTimer = setInterval(chercherReel, REEL[S.etage].ms);
+}
+setInterval(majSource, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) chercherReel(); });
+function pasPrix(p) { p.px = p.reel ? p.px + (p.reel - p.px) * .15 + (Math.random() - .5) * p.vol * .5 : Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift();
   if (p.journee) { p.cc ||= { o: p.px, h: p.px, l: p.px, c: p.px, n: 0 }; const b = p.cc; b.h = Math.max(b.h, p.px); b.l = Math.min(b.l, p.px); b.c = p.px; if (++b.n >= 6) { (p.bg ||= []).push(b); if (p.bg.length > 90) p.bg.shift(); p.cc = null; } } if (p.journee) { p.journee.push(p.px); if (p.journee.length > 3000) p.journee.shift(); } }
 const pnlDe = (a) => { const p = P[a.paire]; return (p.px - a.pos.entree) * a.pos.sens * a.pos.lots * p.val; };
 function log(txt, cls) { journal.unshift({ h: new Date().toLocaleTimeString('fr-FR'), txt, cls }); journal = journal.slice(0, 40); majJournal(); }
@@ -707,7 +774,7 @@ function majJournal() {
   const ul = $('#log'); ul.innerHTML = '';
   journal.forEach((j) => { const li = document.createElement('li'); const t = document.createElement('time'); t.textContent = j.h; const s = document.createElement('span'); s.textContent = j.txt; if (j.cls) s.className = j.cls; li.append(t, s); ul.append(li); });
 }
-$('#floors').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b && +b.dataset.f !== S.etage) lancerEtage(+b.dataset.f); });
+$('#floors').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) choisirEtage(+b.dataset.f); });
 $('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; S.mode = b.dataset.m; document.querySelectorAll('#mode button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
 
 // --- Simulation : un agent se lève quand sa stratégie a un signal, s'assoit, trade, puis retourne au salon
@@ -738,7 +805,7 @@ function asseoir(a) {
   log(`${a.setup} · ${a.pos.sens > 0 ? 'achat' : 'vente'} ${a.paire} à ${p.px.toFixed(p.dec)}`);
 }
 
-// --- L'immeuble : rez-de-chaussée (salles de backtest et d'analyse), étage 01, étage 02, étage 03 crypto (vide, à aménager).
+// --- L'immeuble : rez-de-chaussée (salles de backtest et d'analyse), étage 01 forex, étage 02 indices et or, étage 03 crypto.
 // L'étage choisi est l'étage détaillé ci-dessus ; les autres etagesImmeuble sont dessinés en maquette légère autour de lui,
 // et l'immeuble glisse comme un ascenseur quand on change d'étage.
 const HN = 10, BX0 = x0 - 1, BX1 = RX1 + .5, BZ0 = z0 - 1, BZ1 = -z0 + 1, BCX = (BX0 + BX1) / 2;
@@ -746,7 +813,7 @@ const NIVEAUX = [
   { type: 'rdc', nom: 'REZ-DE-CHAUSSÉE · SALLES', col: '#7cc4ff' },
   { type: 'etage', etage: 0, nom: 'ÉTAGE 01 · OPÉRATIONS MT5', col: '#ffd21f' },
   { type: 'etage', etage: 1, nom: 'ÉTAGE 02 · INDICES ET OR', col: '#ffd21f', opr: true },
-  { type: 'crypto', nom: 'ÉTAGE 03 · CRYPTO · BIENTÔT', col: '#f7931a' },
+  { type: 'etage', etage: 2, nom: 'ÉTAGE 03 · CRYPTO', col: '#f7931a' },
 ];
 const immeuble = new THREE.Group(); scene.add(immeuble);
 const cliquables = []; // { obj, action }
@@ -784,7 +851,7 @@ const etagesImmeuble = NIVEAUX.map((n, s) => {
     if (n.opr) [6, 15].forEach((x) => { box(6.4, 1.5, 2.8, mat(0x2a1f33), x, .75, -14.2, c); box(6.6, .1, .1, basic(0xd65cff), x, 1.42, -12.8, c); });
     box(22, 7.7, .2, basic(0x16324a, .9), 10, 3.9, z0 + .6, c); // grand écran du mur
     const zone = new THREE.Mesh(new THREE.BoxGeometry(FW, 6, FD), new THREE.MeshBasicMaterial({ visible: false })); zone.position.set(0, 3, 0); c.add(zone);
-    cliquables.push({ obj: zone, action: () => { if (S.etage !== n.etage) { document.querySelector(`.floor[data-f="${n.etage}"]`)?.click(); } } });
+    cliquables.push({ obj: zone, action: () => choisirEtage(n.etage) });
   }
   if (n.type === 'rdc') {
     [['SALLE DE BACKTEST', 'Rejoue tes séances sur de vrais cours', '#ffd21f', -14, () => window.ouvrirBacktest && window.ouvrirBacktest()],
@@ -813,35 +880,41 @@ const cageX = BX1 + 2.6, cageZ = BZ0 + 3;
 box(3.6, hauteur, 3.6, cageM, cageX, hauteur / 2 - 1.2, cageZ, immeuble);
 [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(([dx, dz]) => box(.12, hauteur, .12, neonM, cageX + dx, hauteur / 2 - 1.2, cageZ + dz, immeuble));
 const cabine = box(3, 3.6, 3, M(0xffd21f, { emissive: 0x6a5200, emissiveIntensity: .8 }), cageX, 1.8, cageZ, immeuble);
-// un étage détaillé à la fois : les etagesImmeuble au-dessus deviennent transparents pour laisser voir l'étage choisi
+// Au départ, on voit tout l'immeuble. Un clic sur un étage (dans l'immeuble ou dans le menu) l'isole :
+// les autres niveaux s'effacent en fondu. « Voir tout l'immeuble » les fait revenir.
 let cibleY = -HN, cibleCabine = HN;
-let vueGlobale = false;
+let vueGlobale = true;
+etagesImmeuble.forEach((nv) => { nv.f = 1; nv.cible = 1; });
 function majImmeuble(i = S.etage) {
   const actif = i + 1;
   etagesImmeuble.forEach((nv) => {
-    const dessus = nv.slot > actif, voisin = nv.slot === actif + 1;
-    nv.g.visible = nv.slot !== actif;
-    // au-dessus de l'étage choisi : maquette en verre (on voit l'étage sans qu'il cache celui du dessous)
-    nv.c.visible = !dessus || voisin || vueGlobale;
-    nv.mats.forEach((m) => { m.opacity = m.userData.base * (dessus && !vueGlobale ? (m.userData.sol ? .12 : .45) : 1); m.depthWrite = !(dessus && !vueGlobale); m.needsUpdate = true; });
-    nv.etiquette.visible = !dessus || voisin || vueGlobale;
-    if (dessus && !vueGlobale) { nv.etiquette.position.set(RX0 + 2, 2.5, RZ1 + 3); nv.etiquette.scale.set(13, 13 * 160 / 1024, 1); }
-    else { nv.etiquette.position.set(0, 2.2, BZ1 + .6); nv.etiquette.scale.set(19.8, 19.8 * 160 / 1024, 1); }
-    nv.nm.opacity = dessus && !vueGlobale && !voisin ? .3 : .9;
+    nv.actif = nv.slot === actif; // l'étage choisi est remplacé par l'étage détaillé
+    nv.cible = vueGlobale || nv.actif ? 1 : 0; nv.sale = true;
+    nv.etiquette.position.set(0, 2.2, BZ1 + .6); nv.etiquette.scale.set(19.8, 19.8 * 160 / 1024, 1);
   });
   cibleY = -actif * HN; cibleCabine = actif * HN + 1.8;
 }
+function appliquerFondu(nv) {
+  const f = nv.f, plein = f > .98;
+  nv.g.visible = !nv.actif && f > .02;
+  nv.mats.forEach((m) => { m.opacity = m.userData.base * f; m.depthWrite = plein && m.userData.base >= 1; });
+  nv.nm.opacity = .9 * f; nv.etiquette.material.opacity = f;
+}
 immeuble.position.y = -HN;
-$('#vueImmeuble').addEventListener('click', (e) => {
-  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on));
-  e.currentTarget.textContent = on ? '↩ Revenir à l’étage' : '🏢 Voir tout l’immeuble';
-  vueGlobale = on; majImmeuble();
-  Object.assign(camT, on ? { rad: innerWidth < 860 ? 330 : 270, ph: 1.22, tx: 12, tz: 0 } : { rad: base(), ph: .92, tx: innerWidth < 860 ? 12 : 24, tz: -3 });
-});
+function vue(globale) {
+  vueGlobale = globale; majImmeuble();
+  const b = $('#vueImmeuble'); b.setAttribute('aria-pressed', String(globale)); b.textContent = globale ? '🔎 Clique sur un étage pour y entrer' : '🏢 Voir tout l’immeuble';
+  Object.assign(camT, globale ? { rad: innerWidth < 860 ? 330 : 270, ph: 1.22, tx: 12, tz: 0 } : { rad: base(), ph: .92, tx: innerWidth < 860 ? 12 : 24, tz: -3 });
+}
+function choisirEtage(i) { if (i !== S.etage) lancerEtage(i); vue(false); }
+$('#vueImmeuble').addEventListener('click', () => vue(true));
+// zone cliquable de l'étage détaillé (pour y entrer depuis la vue de tout l'immeuble)
+{ const z = new THREE.Mesh(new THREE.BoxGeometry(FW, 6, FD), new THREE.MeshBasicMaterial({ visible: false })); z.position.set(0, 3, 0); scene.add(z); cliquables.push({ obj: z, action: () => { if (vueGlobale) choisirEtage(S.etage); } }); }
 function animerImmeuble(dt) {
   const k = calme ? 1 : Math.min(1, dt * 3);
   immeuble.position.y += (cibleY - immeuble.position.y) * k;
   cabine.position.y += (cibleCabine - cabine.position.y) * k;
+  etagesImmeuble.forEach((nv) => { if (Math.abs(nv.cible - nv.f) > .001 || nv.sale) { nv.sale = false; nv.f += (nv.cible - nv.f) * (calme ? 1 : Math.min(1, dt * 4)); if (Math.abs(nv.cible - nv.f) < .01) nv.f = nv.cible; appliquerFondu(nv); } });
 }
 
 // --- Caméra
@@ -900,7 +973,7 @@ function loop(now) {
 }
 
 // --- Rapport détaillé de chaque bot (style « Bilan OPR »), construit à partir de la simulation
-const HREF = [{ nom: 'Ouverture de Londres', tz: 'Europe/London', h: 8, m: 0 }, { nom: 'Ouverture de Wall Street', tz: 'America/New_York', h: 9, m: 30 }];
+const HREF = [{ nom: 'Ouverture de Londres', tz: 'Europe/London', h: 8, m: 0 }, { nom: 'Ouverture de Wall Street', tz: 'America/New_York', h: 9, m: 30 }, { nom: 'Nouvelle bougie journalière crypto (minuit UTC)', tz: 'UTC', h: 0, m: 0 }];
 const SESSIONS = [['Ouverture de Tokyo', 'Asia/Tokyo', 9, 0], ['Ouverture de Londres', 'Europe/London', 8, 0], ['Ouverture de Wall Street', 'America/New_York', 9, 30], ['Clôture de Wall Street', 'America/New_York', 16, 0]];
 function versReunion(tz, h, m) {
   const now = new Date();
@@ -1133,7 +1206,7 @@ cv.addEventListener('pointerup', (e) => {
   const ici = ray.intersectObjects(vis.map((c) => c.obj), false)[0]; if (ici) vis.find((c) => c.obj === ici.object).action();
 });
 resize(); camS.rad = camT.rad;
-lancerEtage(0);
+lancerEtage(0); vue(true); Object.assign(camS, camT); // au départ : tout l'immeuble
 requestAnimationFrame(loop);
 }
 </script>
