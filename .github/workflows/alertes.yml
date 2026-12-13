@@ -1,11 +1,11 @@
 name: Alertes Telegram
 
-# Du lundi au vendredi, toutes les 15 minutes de 13h07 à 20h52 UTC, soit 17h07 à 00h52 à La Réunion.
-# Minutes décalées (7, 22, 37, 52) : GitHub retarde ou saute surtout les tâches prévues à 0, 15, 30 et 45.
+# Du lundi au vendredi, toutes les 15 minutes de 13h02 à 20h47 UTC, soit 17h02 à 00h47 à La Réunion.
+# Minutes décalées (2, 17, 32, 47 : le check-up de 17h45 part à 17h47) : GitHub retarde ou saute surtout les tâches prévues à 0, 15, 30 et 45.
 # Pour des lancements à l'heure exacte, un service externe (cron-job.org) peut aussi lancer cette tâche (workflow_dispatch avec test=false).
 on:
   schedule:
-    - cron: '7,22,37,52 13-20 * * 1-5'
+    - cron: '2,17,32,47 13-20 * * 1-5'
   workflow_dispatch:
     inputs:
       test:
