@@ -52,3 +52,13 @@ test('heure d’été prise en compte (juillet)', () => {
   assert.equal(M.ouvert('US30', utc(2026, 7, 14, 21, 30)), false); // 17h30 à New York (UTC−4)
   assert.equal(M.ouvert('US30', utc(2026, 7, 14, 22, 30)), true); // 18h30
 });
+
+test('sessions Tokyo et Londres : fermées le week-end, ouvertes de 8h à 17h en semaine', () => {
+  const dim = utc(2026, 12, 20, 2); // dimanche : 11h à Tokyo, 2h à Londres
+  assert.deepEqual(M.session('Asia/Tokyo', dim), { ouvert: false, raison: 'week-end' });
+  assert.equal(M.session('Europe/London', utc(2026, 12, 19, 10)).raison, 'week-end'); // samedi 10h
+  assert.equal(M.session('Asia/Tokyo', utc(2026, 12, 15, 2)).ouvert, true); // mardi 11h à Tokyo
+  assert.equal(M.session('Europe/London', utc(2026, 12, 15, 10)).ouvert, true); // mardi 10h à Londres
+  assert.equal(M.session('Europe/London', utc(2026, 12, 15, 18)).raison, 'hors séance'); // mardi 18h
+  assert.equal(M.session('Europe/London', utc(2026, 12, 25, 10)).raison, 'férié');
+});

@@ -236,7 +236,7 @@ window.ouvrirSalle = function (nom) {
 <canvas id="scene" aria-label="Bureau de trading en 3D : postes de travail, salon, écran mural de résultats et horloges des sessions"></canvas>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="backtest/marches.js?v=20261220a"></script>
+<script src="backtest/marches.js?v=20261220b"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
@@ -330,10 +330,10 @@ const horloges = SESS.map(([nom, tz], k) => {
 function majHorloges() {
   horloges.forEach(({ t, nom, tz }) => {
     const { g } = t; const h = new Date().toLocaleTimeString('fr-FR', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
-    const hh = +h.slice(0, 2), ouvert = hh >= 8 && hh < 17;
+    const se = Marches.session(tz), ouvert = se.ouvert; // 8h–17h heure locale, du lundi au vendredi, hors fériés
     g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 256, 128); g.strokeStyle = ouvert ? '#3ddc84' : '#3a3c46'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 122);
     g.fillStyle = '#fff'; g.font = '700 54px JetBrains Mono, monospace'; g.textAlign = 'center'; g.fillText(h, 128, 70);
-    g.font = '600 20px Space Grotesk, sans-serif'; g.fillStyle = ouvert ? '#3ddc84' : '#8e92a3'; g.fillText(nom + (ouvert ? ' · OUVERT' : ' · FERMÉ'), 128, 108);
+    g.font = '600 20px Space Grotesk, sans-serif'; g.fillStyle = ouvert ? '#3ddc84' : '#8e92a3'; g.fillText(nom + (ouvert ? ' · OUVERT' : se.raison === 'week-end' ? ' · WEEK-END' : se.raison === 'férié' ? ' · FÉRIÉ' : ' · FERMÉ'), 128, 108, 240);
     t.t.needsUpdate = true;
   });
 }

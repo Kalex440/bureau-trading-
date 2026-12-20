@@ -50,6 +50,16 @@
     return j >= 1 && j <= 5 && m >= 9 * 60 + 30 && m < 16 * 60;
   }
 
+  // Session de trading d'une place (Sydney, Tokyo, Londres, New York) : de 8h à 17h heure locale, du lundi au vendredi, hors fériés.
+  // Renvoie { ouvert, raison } ; raison = 'week-end', 'férié' ou 'hors séance' quand la session est fermée.
+  function session(tz, d = new Date()) {
+    const { j, m, md } = heureLocale(tz, d);
+    if (ferie(md)) return { ouvert: false, raison: 'férié' };
+    if (j === 0 || j === 6) return { ouvert: false, raison: 'week-end' };
+    if (m < 8 * 60 || m >= 17 * 60) return { ouvert: false, raison: 'hors séance' };
+    return { ouvert: true, raison: '' };
+  }
+
   function ouvert(actif, d = new Date()) {
     const t = TYPE[actif];
     if (t === 'crypto') return true;
@@ -61,6 +71,6 @@
   const type = (actif) => TYPE[actif] || 'autre';
   const nomType = (actif) => NOM[TYPE[actif]] || actif;
 
-  const api = { ouvert, nyseOuvert, type, nomType, heureLocale };
+  const api = { ouvert, nyseOuvert, session, type, nomType, heureLocale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.Marches = api;
 })(typeof window !== 'undefined' ? window : globalThis);
