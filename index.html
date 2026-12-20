@@ -472,21 +472,97 @@ plante(-30, -16); plante(-14, 16); plante(30, -16);
   });
   g.position.set(27, 0, 15); g.rotation.y = -.95; scene.add(g);
 }
-// --- Les fleurs : 7 pots par étage, le long des murs et de l'entrée (même place à chaque niveau)
-const POTS = [[-30, 17.5, 0xff5d8f], [.5, 17.8, 0xffd21f], [21, 17.8, 0xb48cff], [-30.5, -6, 0xff8a3d], [-16, -17.8, 0xffffff], [25, -17.6, 0xff4d5e], [31, 10, 0x7cc4ff]];
-function fleurs(parent, mk) {
+// --- Les plantes porte-bonheur : 7 grands pots par étage, le long des murs et de l'entrée.
+// 12 variétés (trèfle, plante de l'argent, frangipanier, muguet, orchidée, bambou, pachira, pilea, spathiphyllum,
+// anthurium, plante grasse, lys) ; chaque niveau en montre 7, décalées d'un niveau à l'autre pour toutes les avoir.
+const POTS = [[-30, 17.3], [.5, 17.9], [23, 17.9], [-30.3, -6], [-16, -17.3], [25, -17.2], [30.6, 10]];
+const TAILLE_POT = 1.75;
+const VARIETES = [
+  function trefle(g, m) { // trèfle à quatre feuilles (oxalis pourpre)
+    pot(g, m, 0xc06a3e);
+    for (let k = 0; k < 7; k++) { const a = k * 2.4, r = k ? .45 : 0, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 1.5 + (k % 3) * .25;
+      box(.06, h - 1, .06, m(0x4e7a3a), x, .5 + h / 2, z, g);
+      [0, 1, 2, 3].forEach((q) => { const f = box(.34, .05, .34, m(q % 2 ? 0x5a2a4a : 0x7a3a62), x + Math.cos(q * Math.PI / 2 + a) * .2, h, z + Math.sin(q * Math.PI / 2 + a) * .2, g); f.rotation.y = q * Math.PI / 2 + a + .78; box(.12, .06, .12, m(0x8cc84b), f.position.x, h + .01, f.position.z, g); }); }
+  },
+  function argent(g, m) { // plante de l'argent (crassula), pot vert d'eau
+    pot(g, m, 0xa8c8a0);
+    box(.25, 1.1, .25, m(0x6b4a2e), 0, 1.5, 0, g);
+    [[-.5, 2.1, 0], [.5, 2.2, .2], [0, 2.6, -.4], [.1, 2.4, .5], [-.3, 2.8, .2], [.4, 2.8, -.2], [0, 3.1, 0]].forEach(([x, y, z]) => {
+      for (let k = 0; k < 6; k++) { const a = k * 1.05; box(.28, .12, .2, m(k % 2 ? 0x3f7a3a : 0x4f8f45), x + Math.cos(a) * .3, y + (k % 2) * .08, z + Math.sin(a) * .3, g).rotation.y = a; } });
+  },
+  function frangipanier(g, m) { // frangipanier : fleurs blanches au cœur jaune
+    pot(g, m, 0xd9d4c8);
+    box(.18, 1.6, .18, m(0x8a8a80), 0, 1.75, 0, g); [[-1, .55], [1, .5]].forEach(([s, a]) => box(.14, 1.1, .14, m(0x8a8a80), s * .35, 2.6, 0, g).rotation.z = -s * a);
+    [[-.7, 3.1, 0], [.7, 3.05, .1], [0, 2.75, .1], [0, 3.3, -.2]].forEach(([x, y, z]) => {
+      [0, 1, 2].forEach((l) => box(.9, .05, .25, m(0x2f7d45), x, y - .25, z, g).rotation.y = l * 1.05);
+      for (let p = 0; p < 5; p++) { const a = p * 1.256; box(.32, .06, .2, m(0xfbf8ee), x + Math.cos(a) * .2, y, z + Math.sin(a) * .2, g).rotation.y = -a; }
+      box(.16, .08, .16, m(0xffd23f), x, y + .03, z, g); });
+  },
+  function muguet(g, m) { // muguet : grandes feuilles et clochettes blanches
+    pot(g, m, 0x6e9ac8);
+    [[-.25, -.3], [.25, .2], [0, .35]].forEach(([x, rz]) => box(.35, 1.9, .06, m(0x3c9a57), x, 1.9, 0, g).rotation.z = rz);
+    [-.2, .2].forEach((x, s) => { const tige = box(.05, 1.6, .05, m(0x5aa860), x, 1.9, .2, g); tige.rotation.x = .2;
+      for (let k = 0; k < 6; k++) box(.14, .16, .14, m(0xffffff), x + (k % 2 ? .1 : -.1), 2.6 - k * .17, .3 + k * .03, g); });
+  },
+  function orchidee(g, m) { // orchidée (phalaenopsis) rose
+    pot(g, m, 0xf2f2f2);
+    [-1, 1].forEach((s) => box(1.2, .06, .45, m(0x3f7a3a), s * .5, 1.12, 0, g).rotation.z = s * .25);
+    box(.05, 2, .05, m(0x4e7a3a), 0, 2.05, 0, g); box(.05, .9, .05, m(0x4e7a3a), .25, 3.2, 0, g).rotation.z = -.6;
+    [[.1, 2.6], [.35, 2.95], [.55, 3.2], [.7, 3.4], [-.15, 2.3]].forEach(([x, y], k) => {
+      box(.42, .32, .08, m(k % 2 ? 0xe05cc0 : 0xd64aa8), x, y, .1, g); box(.2, .45, .08, m(0xf08ad8), x, y, .1, g); box(.1, .1, .1, m(0xffe07a), x, y - .05, .15, g); });
+  },
+  function bambou(g, m) { // bambou porte-bonheur, pot blanc
+    pot(g, m, 0xf0ede6, 1.1);
+    [[-.25, 0, 2.2], [.2, .15, 2.9], [0, -.25, 3.5]].forEach(([x, z, h]) => {
+      box(.14, h - 1, .14, m(0x7cbf3c), x, .55 + h / 2, z, g);
+      for (let y = 1.4; y < h; y += .6) box(.18, .05, .18, m(0x5a9a2c), x, y, z, g);
+      [0, 1, 2].forEach((l) => box(.55, .05, .16, m(0x3c9a3c), x + Math.cos(l * 2.1) * .25, h + .05, z + Math.sin(l * 2.1) * .25, g).rotation.y = -l * 2.1); });
+  },
+  function pachira(g, m) { // pachira (arbre à monnaie) : tronc tressé, feuilles en main
+    pot(g, m, 0x8a6a4a);
+    [-1, 0, 1].forEach((s) => box(.12, 2.1, .12, m(0x9a7a52), s * .08, 2, 0, g).rotation.z = s * .08);
+    [[-.5, 3.3, 0], [.5, 3.3, .2], [0, 3.5, -.4], [0, 3.6, .4], [0, 3.8, 0]].forEach(([x, y, z]) => {
+      for (let l = 0; l < 5; l++) { const a = l * 1.256; box(.6, .04, .16, m(l % 2 ? 0x3f8a3f : 0x4fa04a), x + Math.cos(a) * .3, y, z + Math.sin(a) * .3, g).rotation.y = -a; } });
+  },
+  function pilea(g, m) { // pilea : feuilles rondes comme des pièces
+    pot(g, m, 0x222428);
+    for (let k = 0; k < 11; k++) { const a = k * 2.3, r = .2 + (k % 3) * .25, h = 1.6 + (k % 4) * .3, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      box(.04, h - 1, .04, m(0x6a9a4a), x, .5 + h / 2, z, g); box(.45, .04, .45, m(k % 2 ? 0x4f9a45 : 0x5aaa50), x * 1.3, h, z * 1.3, g); }
+  },
+  function spathiphyllum(g, m) { // spathiphyllum : grandes feuilles et spathes blanches
+    pot(g, m, 0xb0b4bc);
+    for (let k = 0; k < 6; k++) { const a = k * 1.05; const f = box(.35, 1.4, .06, m(0x2f6e3a), Math.cos(a) * .35, 1.85, Math.sin(a) * .35, g); f.rotation.y = -a; f.rotation.z = .35; }
+    [[0, 3, 0], [.35, 2.7, .2], [-.3, 2.8, -.2]].forEach(([x, y, z]) => { box(.04, y - 1, .04, m(0x4e8a4a), x, .5 + y / 2, z, g); box(.32, .6, .08, m(0xfdfdf8), x, y + .2, z, g); box(.08, .3, .1, m(0xf0e07a), x, y + .15, z + .05, g); });
+  },
+  function anthurium(g, m) { // anthurium : cœurs rouges brillants
+    pot(g, m, 0xf6f6f6);
+    for (let k = 0; k < 5; k++) { const a = k * 1.256; box(.4, .5, .05, m(0x2f6e3a), Math.cos(a) * .45, 2 + (k % 2) * .3, Math.sin(a) * .45, g).rotation.y = -a; }
+    [[0, 2.9, .1], [.45, 2.6, -.1], [-.4, 2.5, .2]].forEach(([x, y, z]) => { box(.04, y - 1, .04, m(0x4e8a4a), x, .5 + y / 2, z - .1, g); box(.55, .5, .06, m(0xd0202a), x, y + .2, z, g); box(.08, .35, .08, m(0xf4d03f), x, y + .35, z + .06, g).rotation.z = .4; });
+  },
+  function grasse(g, m) { // plante grasse (haworthia zébrée) en rosette, pot bleu
+    pot(g, m, 0x2f5c8a, .9, 1.5);
+    for (let k = 0; k < 14; k++) { const a = k * 2.4, r = k < 6 ? .15 : .35, f = box(.2, .9 + (k < 6 ? .3 : 0), .1, m(0x2f5a35), Math.cos(a) * r, 1.45, Math.sin(a) * r, g);
+      f.rotation.y = -a; f.rotation.z = (k < 6 ? .25 : .6); [-.2, .1, .35].forEach((dy) => box(.22, .04, .12, m(0xe8efe8), f.position.x, f.position.y + dy, f.position.z, g).rotation.y = -a); }
+  },
+  function lys(g, m) { // lys rose en étoile
+    pot(g, m, 0xc9a37a);
+    [[-.2, 3.1, 0], [.25, 3.4, .15], [0, 2.8, -.25]].forEach(([x, y, z]) => {
+      box(.06, y - 1, .06, m(0x4e8a4a), x, .5 + y / 2, z, g); [1.8, 2.3].forEach((yy) => box(.5, .04, .12, m(0x3f8a3f), x, yy, z, g).rotation.y = yy);
+      for (let p = 0; p < 6; p++) { const a = p * 1.047; const pe = box(.42, .05, .16, m(p % 2 ? 0xf29ab8 : 0xe87aa0), x + Math.cos(a) * .22, y + .05, z + Math.sin(a) * .22, g); pe.rotation.y = -a; pe.rotation.z = .3; }
+      box(.12, .2, .12, m(0xb8402a), x, y + .15, z, g); });
+  },
+];
+function pot(g, m, coul, h = .9, w = 1.3) {
+  box(w, h, w, m(coul), 0, h / 2, 0, g); box(w + .2, .18, w + .2, m(coul), 0, h, 0, g); box(w - .2, .1, w - .2, m(0x3b2a1e), 0, h + .07, 0, g);
+}
+function fleurs(parent, mk, niveau = 1) {
   const cache = {}, m = (c) => cache[c] || (cache[c] = mk(c));
-  POTS.forEach(([x, z, coul], k) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = k * .7; parent.add(g);
-    box(1.3, .9, 1.3, m(0xb5613a), 0, .45, 0, g); box(1.5, .2, 1.5, m(0x9a4e2c), 0, .95, 0, g); box(1.1, .1, 1.1, m(0x3b2a1e), 0, 1.02, 0, g); // pot en terre cuite, terreau
-    [[0, 0, 2.3], [.38, .25, 1.9], [-.35, .3, 2], [.2, -.38, 1.75], [-.25, -.3, 2.15]].forEach(([dx, dz, h]) => {
-      box(.1, h - 1, .1, m(0x2f7d45), dx * .6, .55 + h / 2, dz * .6, g); // tige
-      box(.55, .3, .55, m(coul), dx, h + .1, dz, g); box(.22, .32, .22, m(0xffe07a), dx, h + .14, dz, g); // fleur et son cœur
-    });
-    [-1, 1].forEach((sg) => { const f = box(.7, .08, .3, m(0x3c9a57), sg * .45, 1.55, 0, g); f.rotation.z = sg * .5; }); // feuilles
+  POTS.forEach(([x, z], k) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = k * .9; g.scale.setScalar(TAILLE_POT); parent.add(g);
+    VARIETES[(k + niveau * 7) % VARIETES.length](g, m);
   });
 }
-fleurs(scene, (c) => M(c));
+fleurs(scene, (c) => M(c), 1);
 // --- Les mascottes : l'ours (marché baissier) et le taureau (marché haussier) face à face, comme sur l'affiche
 // « Bear markets can't scare the bullish ». Le même duel est posé à chaque étage, au même endroit (avant droit).
 const DUEL = { x: 15, z: 14.5, rot: 0 }; // bien droit, aligné sur le sol
@@ -1037,7 +1113,7 @@ const etagesImmeuble = NIVEAUX.map((n, s) => {
     });
     box(10, .1, 6, mat(0x2f4a6b, { roughness: 1 }), 0, .08, 14, c); // tapis d'accueil
   }
-  fleurs(c, (c0) => mat(c0)); // 7 pots de fleurs, à chaque niveau
+  fleurs(c, (c0) => mat(c0), s); // 7 plantes porte-bonheur, variétés décalées selon le niveau
   duel(c, (c0) => mat(c0), (m) => { m.userData.base = 1; mats.push(m); return m; }); // l'ours et le taureau, à chaque niveau
   if (n.type === 'pont') { // maquette du Pont : mezzanine, balustrade dorée, rangées de bots ; un clic y entre
     box(22, 4.4, 7, mat(0x1d1e24), 0, 2.2, z0 + 3.5, c); const orM = basic(0xffd21f, .9);
@@ -1708,7 +1784,7 @@ let pontActif = false, pontMasques = [], ceoPont = null, brasCEO = null, pontBot
   [-23, 23].forEach((x) => { const e = panneauTexte(x < 0 ? 'DISCIPLINE' : 'GESTION DU RISQUE', '#d65cff', 6); e.position.set(x, 5.5, z0 + .6); pontG.add(e); });
   const spot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe07a, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); spot.scale.set(10, 12, 1); spot.position.set(0, 7, z0 + 4.6); pontG.add(spot);
   // le CEO sur la mezzanine, face aux bots
-  fleurs(pontG, (c) => M(c));
+  fleurs(pontG, (c) => M(c), 4);
   duel(pontG, (c) => M(c)); // l'ours et le taureau, comme à chaque étage
   ceoPont = ceo.clone(); ceoPont.position.set(0, 4.52, z0 + 4.8); ceoPont.rotation.y = 0; ceoPont.scale.setScalar(1.35); pontG.add(ceoPont);
   brasCEO = ceoPont.children.find((o) => o.isMesh && Math.abs(o.position.x - 1.15) < .01 && Math.abs(o.position.y - 1.9) < .01) || null;
