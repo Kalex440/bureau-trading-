@@ -192,7 +192,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
 </style>
 <style>
 #assist-open{margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:#ff9fbf;color:#111;border:0;border-radius:10px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
-#assist{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:16;width:min(620px,calc(100vw - 24px));max-height:86vh;display:flex;flex-direction:column;background:var(--pan);border:1px solid #ff9fbf;border-radius:14px;box-shadow:0 0 40px rgba(255,159,191,.18)}
+#assist{position:fixed;right:16px;top:84px;z-index:16;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:#14161d;border:1px solid #ff9fbf;border-radius:14px;box-shadow:0 0 40px rgba(255,159,191,.18)}
 #assist[hidden],#assist-toast[hidden]{display:none}
 #assist .ah{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
 #assist .ah b{color:#ff9fbf}#assist .ah small{display:block;color:var(--dim);font-size:11px}
@@ -214,7 +214,28 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
 #assist .aq button.on{background:#ff9fbf;color:#111;border-color:#ff9fbf}
 #assist .aq input{flex:1;min-width:140px;background:#0d0e12;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
 #assist .aq input[type=number]{flex:0 0 90px;min-width:0}
+#assist .at{display:flex;gap:6px;padding:10px 14px 0}
+#assist .at button{flex:1;background:#1d1f27;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px;font:inherit;font-size:13px;cursor:pointer}
+#assist .at button[aria-pressed=true]{background:#ff9fbf;color:#111;border-color:#ff9fbf;font-weight:700}
+#assist-chat,#assist-journal{display:flex;flex-direction:column;min-height:0;flex:1}
+#assist-chat[hidden],#assist-journal[hidden]{display:none}
+#ac-fil{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:220px}
+#ac-fil .acm{padding:8px 12px;border-radius:12px;font-size:13.5px;max-width:90%;line-height:1.45}
+#ac-fil .acm.a{background:#22242d;border-bottom-left-radius:4px}
+#ac-fil .acm.m{background:#ff9fbf;color:#111;align-self:flex-end;border-bottom-right-radius:4px}
+#ac-fil .acm img{display:block;max-width:100%;max-height:220px;border-radius:8px}
+#ac-fil .acm a{color:#ff9fbf}
+#ac-fil .acb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#ac-fil .acb button{background:#1d1f27;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+#ac-fil .acb button:hover{border-color:#ff9fbf}
+#ac-form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+#ac-texte{flex:1;min-width:0;background:#0d0e12;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px}
+#ac-form button{background:#ff9fbf;color:#111;border:0;border-radius:10px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+#ac-photo{font-size:20px!important;padding:0 12px!important}
 #assist-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:17;background:var(--pan);border:1px solid #ff9fbf;border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.5;box-shadow:0 0 30px rgba(255,159,191,.2);max-width:calc(100vw - 32px)}
+.assist-av{width:44px;height:52px;flex:none;image-rendering:pixelated}
+#assist-portrait .assist-av{width:30px;height:36px}
+#assist-toast{display:flex;gap:12px;align-items:flex-start}
 #assist-toast button{margin-top:8px;background:#ff9fbf;color:#111;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
 #ceo{position:fixed;left:16px;bottom:40px;z-index:15;width:min(380px,calc(100vw - 32px));background:var(--pan);border:1px solid var(--neon);border-radius:14px;box-shadow:0 0 30px rgba(255,210,31,.15);display:flex;flex-direction:column;max-height:min(640px,82vh)}
 #ceo[hidden]{display:none}
@@ -257,12 +278,19 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
   <div class="pt-b"><button type="button" id="pontPlay" class="prim">▶ Écouter le discours</button><button type="button" id="pontVoix" aria-pressed="true">🔊 Voix du CEO</button><button type="button" id="pontTexte" aria-expanded="false">📜 Texte complet</button></div>
   <ol id="pontTout" hidden></ol>
 </section>
-<section id="assist" hidden aria-label="Assistante · journal de trading">
-  <div class="ah"><span class="ceo-av" style="border-color:#ff9fbf;color:#ff9fbf">☕</span><span><b>Ton assistante</b><small>Journal de trading · café à chaque connexion</small></span><button id="assist-x" type="button" aria-label="Fermer">✕</button></div>
-  <div id="assist-msg"></div>
-  <div id="assist-resume"></div>
-  <div class="aact"><button type="button" id="assist-maj">🔄 Mettre à jour avec les vrais cours</button><button type="button" id="assist-csv">⬇ Exporter (CSV)</button></div>
-  <div id="assist-liste"></div>
+<section id="assist" hidden aria-label="Assistante · discussion et journal de trading">
+  <div class="ah"><span class="ceo-av" id="assist-portrait" style="border-color:#ff9fbf;color:#ff9fbf;overflow:hidden">☕</span><span><b>Ton assistante</b><small>Envoie une capture de ton trade : elle remplit ton journal</small></span><button id="assist-x" type="button" aria-label="Fermer">✕</button></div>
+  <div class="at" role="tablist"><button type="button" data-t="chat" aria-pressed="true">💬 Discussion</button><button type="button" data-t="journal" aria-pressed="false">📒 Journal</button></div>
+  <div id="assist-chat">
+    <div id="ac-fil" aria-live="polite"></div>
+    <form id="ac-form"><button type="button" id="ac-photo" title="Envoyer une capture d’écran" aria-label="Envoyer une capture d’écran">📷</button><input type="file" id="ac-fichier" accept="image/*" hidden><input id="ac-texte" type="text" placeholder="Écris, ou colle ta capture (Ctrl+V)…" autocomplete="off" aria-label="Message à l’assistante"><button type="submit">Envoyer</button></form>
+  </div>
+  <div id="assist-journal" hidden>
+    <div id="assist-msg"></div>
+    <div id="assist-resume"></div>
+    <div class="aact"><button type="button" id="assist-cafe">☕ Encore un café</button><button type="button" id="assist-maj">🔄 Mettre à jour avec les vrais cours</button><button type="button" id="assist-csv">⬇ Exporter (CSV)</button></div>
+    <div id="assist-liste"></div>
+  </div>
 </section>
 <div id="assist-toast" hidden role="status"></div>
 <section id="ceo" hidden aria-label="Discussion avec le CEO">
@@ -1528,17 +1556,19 @@ $('#ceo-btns').addEventListener('click', (e) => {
 // Elle crée une fiche à chaque check-up du CEO, remplit toute seule le résultat selon tes règles OPR
 // (vrais cours Twelve Data) et ne te demande que ce qu'elle ne peut pas savoir : pris ou pas, ressenti, leçon.
 const CLE_JT = 'journal.trading.v1';
+// Portrait de l'assistante (même style voxel que dans le bureau)
+const AVATAR_ASSIST = `<svg class="assist-av" viewBox="0 0 40 48" aria-hidden="true"><rect x="7" y="2" width="26" height="9" fill="#3b2416"/><rect x="15" y="0" width="10" height="5" fill="#3b2416"/><rect x="7" y="8" width="26" height="22" fill="#f1c7a5"/><rect x="5" y="8" width="4" height="18" fill="#3b2416"/><rect x="31" y="8" width="4" height="18" fill="#3b2416"/><rect x="13" y="16" width="4" height="4" fill="#111"/><rect x="23" y="16" width="4" height="4" fill="#111"/><rect x="16" y="24" width="8" height="2" fill="#b0505a"/><rect x="6" y="31" width="28" height="17" fill="#2b2f3d"/><rect x="16" y="31" width="8" height="12" fill="#f2f2f2"/><rect x="14" y="30" width="12" height="3" fill="#ff7aa8"/></svg>`;
 const jtLire = () => lireLS(CLE_JT, []);
 const jtEcrire = (l) => { try { localStorage.setItem(CLE_JT, JSON.stringify(l)); } catch (e) { /* stockage plein ou bloqué */ } };
 const dateFr = (d) => d.split('-').reverse().join('/');
 // « Ton bureau », au premier plan au centre : la tasse y est posée
-const TON_BUREAU = { x: 3, z: 13.5 };
+const TON_BUREAU = { x: -6, z: 13.5 };
 {
   const bois = M(0x3a2a1c), pied = M(0x1d1e22);
   box(5, .2, 2.4, bois, TON_BUREAU.x, 1.5, TON_BUREAU.z); box(.2, 1.5, 2.2, pied, TON_BUREAU.x - 2.3, .75, TON_BUREAU.z); box(.2, 1.5, 2.2, pied, TON_BUREAU.x + 2.3, .75, TON_BUREAU.z);
   box(1.5, 1.3, 1.5, M(0x24324a), TON_BUREAU.x, .65, TON_BUREAU.z + 2); box(1.5, 1.8, .3, M(0x24324a), TON_BUREAU.x, 1.9, TON_BUREAU.z + 2.75);
   const t = toile(512, 96); t.g.fillStyle = '#ff9fbf'; t.g.font = '700 54px Space Grotesk, sans-serif'; t.g.textAlign = 'center'; t.g.textBaseline = 'middle'; t.g.fillText('★ TON BUREAU', 256, 50); t.t.needsUpdate = true;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false })); s.scale.set(6, 6 * 96 / 512, 1); s.position.set(TON_BUREAU.x, 4, TON_BUREAU.z); scene.add(s);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false })); s.scale.set(6, 6 * 96 / 512, 1); s.position.set(TON_BUREAU.x - 1, 2.9, TON_BUREAU.z + .6); scene.add(s);
 }
 function tasseCafe() {
   const t = new THREE.Group(), blanc = M(0xffffff, { roughness: .3 });
@@ -1575,6 +1605,7 @@ function animerAssistante(dt) {
   const a = assistante, g = a.g; a.t += dt;
   const v = a.tasse.userData.vapeur; v.position.y = .65 + (a.t * .4 % .5); v.material.opacity = .35 * (1 - (a.t * .4 % .5) / .5);
   if (a.tassePosee) { const w = a.tassePosee.userData.vapeur; w.position.y = .65 + (a.t * .4 % .5); w.material.opacity = .3 * (1 - (a.t * .4 % .5) / .5); }
+  if (a.etat === 'prete' && !vueGlobale) { a.etat = 'va'; a.t = 0; log('Assistante : un café est en route vers ton bureau ☕', 'up'); }
   if (a.etat === 'va' || a.etat === 'retour') {
     const c = a.cible, dx = c.x - g.position.x, dz = c.z - g.position.z, d = Math.hypot(dx, dz);
     if (d > .15) { const pas = Math.min(d, dt * 6); g.position.x += dx / d * pas; g.position.z += dz / d * pas; g.rotation.y = Math.atan2(dx, dz); g.position.y = Math.abs(Math.sin(a.t * 9)) * .12; }
@@ -1585,14 +1616,23 @@ function animerAssistante(dt) {
       a.tassePosee = tasseCafe(); a.tassePosee.position.set(TON_BUREAU.x + 1.2, 1.79, TON_BUREAU.z - .2); scene.add(a.tassePosee);
       a.bulle = bulle3D('Ton café, Kendji ☕'); g.add(a.bulle);
     } else { g.position.y = 0; g.rotation.y = Math.PI; a.etat = 'attend'; a.tasse.visible = true; }
-  } else if (a.etat === 'servi' && a.t > 12) {
+  } else if (a.etat === 'servi' && a.t > 15) { // elle reste à côté de ton bureau, prête à t'aider
     if (a.bulle) { g.remove(a.bulle); a.bulle = null; }
-    a.etat = 'retour'; a.cible = a.depart;
-  }
+    a.etat = 'poste';
+  } else if (a.etat === 'poste') { g.position.y = Math.abs(Math.sin(a.t * 1.5)) * .04; }
 }
+// Elle repart du coin café avec une tasse. Si tu regardes tout l'immeuble, elle attend que tu entres dans un étage.
 function servirCafe() {
-  const a = assistante; a.tasse.visible = true; a.etat = 'va'; a.t = 0; a.cible = { x: TON_BUREAU.x + 2.6, z: TON_BUREAU.z };
-  log('Assistante : un café est en route vers ton bureau ☕', 'up');
+  const a = assistante; if (a.bulle) { a.g.remove(a.bulle); a.bulle = null; }
+  a.g.position.set(a.depart.x, 0, a.depart.z); a.tasse.visible = true; a.t = 0; a.cible = { x: TON_BUREAU.x + 2.6, z: TON_BUREAU.z };
+  a.etat = vueGlobale ? 'prete' : 'va';
+  if (!vueGlobale) log('Assistante : un café est en route vers ton bureau ☕', 'up');
+}
+// Caméra sur ton bureau (entre dans l'étage si besoin)
+function voirAssistante() {
+  if (typeof sortirPont === 'function') sortirPont();
+  if (vueGlobale) vue(false);
+  Object.assign(camT, { tx: TON_BUREAU.x + 4, tz: TON_BUREAU.z - 4, rad: 48, ph: .95 });
 }
 
 // --- Journal de trading
@@ -1653,17 +1693,152 @@ function rendreAssistante() {
     }
     q.push(`<div class="aq">Leçon / note : <input type="text" data-a="lecon" data-id="${e.id}" value="${esc(e.lecon || '')}" placeholder="ex. entré trop tôt, bien attendu le rejet…"></div>`);
     return `<article class="af ${aCompleter(e) ? 'todo' : ''}"><header><b>${dateFr(e.date)} · ${esc(e.actif)} · ${e.sens > 0 ? 'ACHAT' : 'VENTE'}</b>${e.heure ? ` à ${e.heure}` : ''}${e.feu ? `<span class="feu">${esc(e.feu)} · ${e.conformite} %</span>` : ''}<button class="asup" data-a="sup" data-id="${e.id}" aria-label="Supprimer">🗑</button></header>
-      <p>${niv}</p><p>${issue}</p><p class="src">Source : ${esc(e.source)}${e.pris === true ? ' · pris' : e.pris === false ? ' · non pris' : ''}</p>${q.join('')}</article>`;
+      <p>${niv}</p><p>${issue}</p>${e.reel ? `<p>📷 Ton trade : ${e.reel.lots != null ? nbFr(e.reel.lots) + ' lot · ' : ''}entrée ${e.reel.entree != null ? nbFr(e.reel.entree) : '—'} · stop ${e.reel.stop != null ? nbFr(e.reel.stop) : '—'}${e.reel.sortie != null ? ' · sortie ' + nbFr(e.reel.sortie) : ''}${e.reel.pnl != null ? ` · ${e.reel.pnl >= 0 ? '+' : ''}${nbFr(e.reel.pnl)} ${esc(e.reel.devise || '$')}` : ''}</p>` : ''}${e.comparaison ? `<p class="src">Règles : ${esc(e.comparaison)}</p>` : ''}${e.observations ? `<p class="src">👀 ${esc(e.observations)}</p>` : ''}<p class="src">Source : ${esc(e.source)}${e.pris === true ? ' · pris' : e.pris === false ? ' · non pris' : ''}</p>${q.join('')}</article>`;
   }).join('') : '<p class="muted">Ton journal est vide. Fais un check-up avec le CEO avant ton prochain trade : je créerai la fiche toute seule.</p>';
 }
 function jtModifier(id, f) { const l = jtLire(), e = l.find((x) => x.id === id); if (!e) return; f(e, l); jtEcrire(l.filter((x) => !x.supprime)); majBadgeAssistante(); }
-function ouvrirAssistante() {
-  $('#assist').hidden = false; rendreAssistante();
+function ouvrirAssistante(onglet = 'chat') {
+  $('#assist').hidden = false; $('#assist-toast').hidden = true; rendreAssistante(); voirAssistante(); ongletAssistante(onglet); accueilChat();
   const n = jtLire().filter(aCompleter).length;
   $('#assist-msg').textContent = n ? `Bonjour Kendji ! Il reste ${n} fiche(s) à compléter. Je remplis les niveaux et l’issue toute seule, il me manque juste ce que toi seul sais.` : 'Ton journal est à jour. Je mets à jour les résultats avec les vrais cours dès que tu cliques sur « Mettre à jour ».';
 }
-$('#assist-open').addEventListener('click', ouvrirAssistante);
+$('#assist-portrait').innerHTML = AVATAR_ASSIST;
+// --- Discussion avec l'assistante : tu lui envoies une capture d'écran de ton trade (MT5, TradingView…),
+// elle la lit avec Gemini (ta clé, gardée dans ce navigateur), remplit ta fiche de journal et te demande le reste.
+const CLE_GEMINI = 'assistante.gemini.v1';
+const chatFil = $('#ac-fil');
+let chatAttente = null; // ce que l'assistante attend : 'cle', 'lecon:<id>'
+function chatDire(qui, html, boutons) {
+  const p = document.createElement('div'); p.className = 'acm ' + qui; p.innerHTML = html;
+  if (boutons) { const z = document.createElement('div'); z.className = 'acb'; boutons.forEach(([lab, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.onclick = () => { z.remove(); fn(lab); }; z.append(b); }); p.append(z); }
+  chatFil.append(p); chatFil.scrollTop = chatFil.scrollHeight; return p;
+}
+function ongletAssistante(nom) {
+  document.querySelectorAll('#assist .at button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === nom)));
+  $('#assist-chat').hidden = nom !== 'chat'; $('#assist-journal').hidden = nom !== 'journal';
+  if (nom === 'journal') rendreAssistante();
+}
+document.querySelectorAll('#assist .at button').forEach((b) => b.addEventListener('click', () => ongletAssistante(b.dataset.t)));
+function accueilChat() {
+  if (chatFil.children.length) return;
+  const n = jtLire().filter(aCompleter).length;
+  chatDire('a', `Bonjour Kendji ☕ Envoie-moi une <b>capture d’écran</b> de ton trade (MT5, TradingView, historique…) : je remplis ta fiche de journal à tous les niveaux.${n ? `<br>Il y a ${n} fiche(s) à compléter dans ton journal.` : ''}<br><small>Bouton 📷, glisser-déposer, ou Ctrl+V pour coller.</small>`);
+  if (!lireLS(CLE_GEMINI, '')) demanderCleGemini();
+}
+function demanderCleGemini() {
+  chatAttente = 'cle';
+  chatDire('a', 'Pour lire tes captures, j’utilise Gemini de Google (gratuit). Crée une clé sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, puis colle-la ici dans la zone de texte en bas. Elle reste dans ton navigateur, jamais sur GitHub.');
+}
+const SYMBOLES = [[/US ?30|DJ ?30|WS ?30|DOW|YM/i, 'US30'], [/US ?100|NAS|USTEC|NDX|NQ/i, 'US100'], [/US ?500|SPX|SP ?500|ES\b/i, 'US500'], [/GER ?40|DE ?40|DAX/i, 'GER40'], [/XAU|GOLD/i, 'XAUUSD']];
+const normActif = (s) => { if (!s) return null; for (const [re, n] of SYMBOLES) if (re.test(s)) return n; return String(s).replace(/[^A-Za-z0-9]/g, '').toUpperCase().replace(/^(EURUSD|USDCAD|USDJPY|GBPUSD|BTCUSD|ETHUSD).*/, '$1'); };
+const num = (x) => (x == null || x === '' ? null : Number(String(x).replace(/\s/g, '').replace(',', '.'))) ;
+async function reduireImage(fichier) {
+  const url = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(fichier); });
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+  const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .88);
+}
+const CONSIGNE = `Tu es l'assistante d'un trader francophone. Analyse cette capture d'écran (MetaTrader 5, TradingView, application de courtier, historique de trades…).
+Extrais UNIQUEMENT ce qui est visible, n'invente rien. Réponds en JSON strict :
+{"estTrade": true|false, "plateforme": "MT5"|"TradingView"|"autre"|null,
+ "trades": [{"actif": "symbole tel qu'affiché", "sens": "achat"|"vente"|null, "lots": nombre|null, "entree": nombre|null, "stop": nombre|null, "tp": nombre|null,
+   "sortie": nombre|null, "pnl": nombre|null, "devise": "USD"|"EUR"|null, "ouverture": "AAAA-MM-JJ HH:MM"|null, "fermeture": "AAAA-MM-JJ HH:MM"|null, "statut": "ouvert"|"ferme"|null}],
+ "observations": "1 ou 2 phrases neutres et factuelles sur ce qu'on voit (contexte du graphique, gestion du trade), sans conseil"}
+Nombres avec un point décimal, sans séparateur de milliers. buy = achat, sell = vente. Si la capture n'est pas un trade, estTrade=false et trades=[].`;
+async function lireCapture(dataUrl) {
+  const k = lireLS(CLE_GEMINI, ''), [entete, b64] = dataUrl.split(','), mime = entete.match(/data:(.*?);/)[1];
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(k)}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: CONSIGNE }, { inline_data: { mime_type: mime, data: b64 } }] }], generationConfig: { responseMimeType: 'application/json', temperature: .1 } }),
+  });
+  const j = await r.json();
+  if (!r.ok) { const m = j?.error?.message || `erreur ${r.status}`; throw new Error(r.status === 429 ? 'limite gratuite de Gemini atteinte, réessaie dans une minute' : /API key/i.test(m) ? 'clé Gemini refusée' : m); }
+  const texte = j?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  return JSON.parse(texte.replace(/^```(json)?|```$/g, '').trim());
+}
+// Remplit (ou crée) la fiche du journal à partir d'un trade lu sur la capture
+function remplirDepuisCapture(t, obs) {
+  const l = jtLire(), actif = normActif(t.actif) || 'Actif inconnu', sens = t.sens === 'vente' ? -1 : t.sens === 'achat' ? 1 : 0;
+  const date = (t.ouverture || t.fermeture || '').slice(0, 10) || window.BTMoteur.heureLocale(Math.floor(Date.now() / 1000)).date;
+  let e = l.find((x) => x.date === date && x.actif === actif && (!sens || x.sens === sens));
+  const nouveau = !e;
+  if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date, actif, sens: sens || 1, source: 'capture d’écran', ressenti: '', lecon: '' }; l.unshift(e); }
+  const reel = { lots: num(t.lots), entree: num(t.entree), stop: num(t.stop), tp: num(t.tp), sortie: num(t.sortie), pnl: num(t.pnl), devise: t.devise || null, ouverture: t.ouverture, fermeture: t.fermeture, statut: t.statut };
+  e.reel = { ...(e.reel || {}), ...Object.fromEntries(Object.entries(reel).filter(([, v]) => v != null && v !== '')) };
+  e.pris = true; if (!e.heure && t.ouverture) e.heure = t.ouverture.slice(11, 16).replace(':', 'h');
+  if (obs) e.observations = obs;
+  const R = e.reel;
+  if (R.entree != null && R.stop != null && R.sortie != null && R.entree !== R.stop) e.resultatPerso = Math.round(((R.sortie - R.entree) * e.sens / Math.abs(R.entree - R.stop)) * 100) / 100;
+  // comparaison avec le signal de tes règles, quand l'assistante l'a
+  const comp = [];
+  if (e.entree != null && R.entree != null && e.etf == null) comp.push(`entrée ${pctEcart(R.entree, e.entree)} par rapport au signal`);
+  if (e.entree != null && e.etf && R.entree != null) comp.push(`signal de tes règles en prix ETF (${e.etf}) : seuls les écarts en % se comparent`);
+  if (e.stop != null && R.stop != null && R.entree != null && e.entree != null) { const rs = Math.abs(e.entree - e.stop) / e.entree, rr = Math.abs(R.entree - R.stop) / R.entree; comp.push(`stop à ${nbFr(rr * 100)} % de l’entrée (règles : ${nbFr(rs * 100)} %)${rr > rs * 1.3 ? ' → plus large que prévu' : rr < rs * .7 ? ' → plus serré que prévu' : ' → conforme'}`); }
+  e.comparaison = comp.join(' · ');
+  e.maj = new Date().toISOString();
+  jtEcrire(l); majBadgeAssistante();
+  return { e, nouveau };
+}
+const pctEcart = (a, b) => `${a >= b ? '+' : '−'}${nbFr(Math.abs(a - b) / b * 100)} %`;
+function resumeFiche(e, nouveau) {
+  const R = e.reel || {}, d = (x, dec = 2) => (x == null ? '—' : nbFr(x, dec));
+  const lignes = [`${nouveau ? '🆕 Nouvelle fiche' : '✅ Fiche complétée'} : <b>${dateFr(e.date)} · ${esc(e.actif)} · ${e.sens > 0 ? 'ACHAT' : 'VENTE'}</b>${e.heure ? ` à ${e.heure}` : ''}`,
+    `${R.lots != null ? `${d(R.lots)} lot · ` : ''}entrée ${d(R.entree)} · stop ${d(R.stop)} · TP ${d(R.tp)}${R.sortie != null ? ` · sortie ${d(R.sortie)}` : ''}`];
+  if (R.pnl != null || e.resultatPerso != null) lignes.push(`Résultat : <b>${e.resultatPerso != null ? rFmt(e.resultatPerso) : ''}${R.pnl != null ? ` (${R.pnl >= 0 ? '+' : ''}${d(R.pnl)} ${esc(R.devise || '$')})` : ''}</b>${R.statut === 'ouvert' ? ' · trade encore ouvert' : ''}`);
+  if (e.feu) lignes.push(`Check-up du CEO : ${esc(e.feu)} (${e.conformite} %)`);
+  if (e.comparaison) lignes.push(`Par rapport à tes règles : ${esc(e.comparaison)}`);
+  if (e.observations) lignes.push(`👀 ${esc(e.observations)}`);
+  return lignes.join('<br>');
+}
+function demanderManquant(e) {
+  const fin = () => { const x = jtLire().find((y) => y.id === e.id); chatDire('a', aCompleter(x) ? 'C’est noté. Il manque encore le résultat : envoie une capture une fois le trade fermé.' : 'Fiche complète ✅ Tu la retrouves dans l’onglet Journal.'); if (!$('#assist-journal').hidden) rendreAssistante(); };
+  const lecon = () => { chatAttente = 'lecon:' + e.id; chatDire('a', 'Une leçon à retenir de ce trade ? Écris-la en bas (ou passe).', [['Passer', () => { chatAttente = null; fin(); }]]); };
+  if (!e.ressenti) chatDire('a', 'Comment tu te sentais pendant ce trade ?', RESSENTIS.map((r) => [r, (lab) => { chatDire('m', esc(lab)); jtModifier(e.id, (x) => { x.ressenti = lab; }); e.ressenti = lab; e.lecon ? fin() : lecon(); }]));
+  else if (!e.lecon) lecon(); else fin();
+}
+async function traiterImage(fichier) {
+  if (!fichier || !/^image\//.test(fichier.type)) return chatDire('a', 'Envoie-moi une image (capture d’écran PNG ou JPG).');
+  if (!lireLS(CLE_GEMINI, '')) return demanderCleGemini();
+  let dataUrl; try { dataUrl = await reduireImage(fichier); } catch (err) { return chatDire('a', 'Je n’arrive pas à ouvrir cette image.'); }
+  chatDire('m', `<img src="${dataUrl}" alt="Capture envoyée">`);
+  const att = chatDire('a', 'Je lis ta capture… 🔍');
+  let res; try { res = await lireCapture(dataUrl); } catch (err) { att.innerHTML = `Je n’ai pas pu lire la capture : ${esc(err.message)}.`; if (/clé/.test(err.message)) demanderCleGemini(); return; }
+  att.remove();
+  const trades = (res.trades || []).filter((t) => t && (t.actif || t.entree != null));
+  if (!res.estTrade || !trades.length) return chatDire('a', `Je ne vois pas de trade sur cette capture.${res.observations ? ` (${esc(res.observations)})` : ''} Envoie l’onglet « Trade » ou « Historique » de MT5, ou le graphique avec ta position.`);
+  const faits = trades.slice(0, 10).map((t) => remplirDepuisCapture(t, trades.length === 1 ? res.observations : null));
+  faits.forEach(({ e, nouveau }) => chatDire('a', resumeFiche(e, nouveau)));
+  if (trades.length > 1) chatDire('a', `${trades.length} trades lus et rangés dans ton journal. Je te pose les questions pour le premier, complète les autres dans l’onglet Journal.`);
+  log(`Assistante : ${trades.length} trade(s) lu(s) sur ta capture et ajouté(s) au journal`, 'up');
+  demanderManquant(faits[0].e);
+}
+$('#ac-fichier').addEventListener('change', (ev) => { const f = ev.target.files[0]; ev.target.value = ''; traiterImage(f); });
+$('#ac-photo').addEventListener('click', () => $('#ac-fichier').click());
+document.addEventListener('paste', (ev) => {
+  if ($('#assist').hidden) return; const it = [...(ev.clipboardData?.items || [])].find((x) => x.type.startsWith('image/'));
+  if (it) { ev.preventDefault(); ongletAssistante('chat'); traiterImage(it.getAsFile()); }
+});
+['dragover', 'drop'].forEach((t) => $('#assist').addEventListener(t, (ev) => { ev.preventDefault(); if (t === 'drop') { ongletAssistante('chat'); traiterImage(ev.dataTransfer.files[0]); } }));
+$('#ac-form').addEventListener('submit', (ev) => {
+  ev.preventDefault(); const i = $('#ac-texte'), v = i.value.trim(); if (!v) return; i.value = ''; chatFil.querySelectorAll('.acb').forEach((z) => z.remove());
+  if (chatAttente === 'cle') {
+    chatDire('m', '•••• clé collée ••••');
+    if (!/^AIza[\w-]{20,}$/.test(v)) return chatDire('a', 'Ça ne ressemble pas à une clé Gemini (elle commence par « AIza »). Réessaie.');
+    try { localStorage.setItem(CLE_GEMINI, JSON.stringify(v)); } catch (e) { /* ignore */ }
+    chatAttente = null; return chatDire('a', 'Clé enregistrée ✅ Envoie-moi ta capture d’écran.');
+  }
+  chatDire('m', esc(v));
+  if (chatAttente && chatAttente.startsWith('lecon:')) { const id = chatAttente.slice(6); chatAttente = null; jtModifier(id, (x) => { x.lecon = v; }); const x = jtLire().find((y) => y.id === id); chatDire('a', aCompleter(x) ? 'Leçon notée 📝 Il manque encore le résultat : envoie une capture une fois le trade fermé.' : 'Leçon notée 📝 Fiche complète ✅'); return; }
+  if (/caf[ée]/i.test(v)) { voirAssistante(); servirCafe(); return chatDire('a', 'Tout de suite ☕'); }
+  if (/cl[ée]/i.test(v)) return demanderCleGemini();
+  if (/journal|fiche/i.test(v)) { ongletAssistante('journal'); return; }
+  chatDire('a', 'Envoie-moi une capture d’écran de ton trade avec 📷 (ou Ctrl+V) : je m’occupe de tout remplir. Tu peux aussi me demander un café ☕ ou ton journal.');
+});
+
+$('#assist-open').addEventListener('click', () => ouvrirAssistante());
 $('#assist-x').addEventListener('click', () => { $('#assist').hidden = true; });
+$('#assist-cafe').addEventListener('click', () => { voirAssistante(); servirCafe(); $('#assist-msg').textContent = 'Je t’en apporte un autre tout de suite ☕'; });
 $('#assist-maj').addEventListener('click', async () => {
   const b = $('#assist-maj'); b.disabled = true; b.textContent = 'Je vérifie les cours…';
   const r = await jtCompleter(); b.disabled = false; b.textContent = '🔄 Mettre à jour avec les vrais cours';
@@ -1697,9 +1872,9 @@ $('#assist-liste').addEventListener('change', (ev) => {
   setTimeout(async () => {
     servirCafe();
     const t = $('#assist-toast'), n0 = jtLire().filter(aCompleter).length;
-    t.innerHTML = `<b>☕ Bonjour Kendji !</b> Ton assistante t’apporte un café à ton bureau.${n0 ? `<br>Ton journal : ${n0} fiche(s) à compléter.` : ''}<br><button type="button" id="assist-toast-ouvrir">Ouvrir mon journal</button>`;
-    t.hidden = false; $('#assist-toast-ouvrir').onclick = () => { t.hidden = true; ouvrirAssistante(); };
-    setTimeout(() => { t.hidden = true; }, 14000);
+    t.innerHTML = `${AVATAR_ASSIST}<div><b>☕ Bonjour Kendji !</b> Ton assistante t’apporte un café à ton bureau.${n0 ? `<br>Ton journal : ${n0} fiche(s) à compléter.` : ''}<br><button type="button" id="assist-toast-voir">👀 La voir</button> <button type="button" id="assist-toast-ouvrir">💬 Lui parler</button></div>`;
+    t.hidden = false; $('#assist-toast-ouvrir').onclick = () => { t.hidden = true; ouvrirAssistante(); }; $('#assist-toast-voir').onclick = () => { t.hidden = true; voirAssistante(); };
+    setTimeout(() => { t.hidden = true; }, 20000);
     const r = await jtCompleter(); if (r.ok && r.ajouts) log(`Assistante : ${r.ajouts} signal(aux) OPR ajouté(s) au journal`, 'up');
   }, 2500);
 })();
