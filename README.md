@@ -54,3 +54,11 @@ Tâche GitHub Actions (`.github/workflows/alertes.yml`) lancée du lundi au vend
 
 Secrets à créer dans Settings > Secrets and variables > Actions : `TWELVE_DATA_KEY`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`. Test : onglet Actions > Alertes Telegram > Run workflow.
 Tests : `node --test tests/alertes.test.js`
+
+## Assistante et journal de trading
+
+Bouton « ☕ Mon assistante » (ou clic sur l'assistante dans le bureau).
+
+- À chaque connexion (une fois par visite), l'assistante part du coin café et pose une tasse sur « Ton bureau », avec un message d'accueil.
+- Journal de trading tenu à jour (dans le navigateur, clé `journal.trading.v1`) : une fiche est créée à chaque check-up d'entrée avec le CEO (feu, % de conformité, niveaux), et les signaux OPR des 5 dernières séances sur US30 et US100 sont ajoutés et complétés avec leur issue selon les règles (vrais cours Twelve Data).
+- Elle ne demande que ce qu'elle ne peut pas savoir : trade pris ou non, ressenti, résultat réel, leçon. Statistiques (réussite, total R, check-up ≥ 95 % comparé aux autres, signaux non pris) et export CSV.

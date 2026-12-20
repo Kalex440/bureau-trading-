@@ -90,6 +90,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
   <div class="etat">MON BUREAU · <b id="nOp">0</b> en opération · <b id="nRep">0</b> au repos</div>
   <div class="etat" id="source" aria-live="polite"></div>
   <button id="ceo-open" type="button">★ Parler au CEO</button>
+  <button id="assist-open" type="button">☕ Mon assistante</button>
   <button id="vueImmeuble" type="button" aria-pressed="false" style="display:block;margin-top:8px;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:40px">🏢 Voir tout l’immeuble</button>
 </section>
 
@@ -190,6 +191,31 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
 .rp-planb{border:1px dashed #2257d6;background:#eef3fd;border-radius:12px;padding:12px 16px;font-size:15px}.rp-planb b{color:#2257d6}
 </style>
 <style>
+#assist-open{margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:#ff9fbf;color:#111;border:0;border-radius:10px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+#assist{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:16;width:min(620px,calc(100vw - 24px));max-height:86vh;display:flex;flex-direction:column;background:var(--pan);border:1px solid #ff9fbf;border-radius:14px;box-shadow:0 0 40px rgba(255,159,191,.18)}
+#assist[hidden],#assist-toast[hidden]{display:none}
+#assist .ah{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+#assist .ah b{color:#ff9fbf}#assist .ah small{display:block;color:var(--dim);font-size:11px}
+#assist-x{margin-left:auto;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;width:36px;height:36px;cursor:pointer}
+#assist-msg{margin:12px 14px 0;padding:10px 12px;background:#22242d;border-radius:12px;font-size:14px}
+#assist-resume{margin:8px 14px 0;font-size:12.5px;color:var(--dim);line-height:1.6}
+#assist .aact{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px}
+#assist .aact button{background:#1d1f27;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer;min-height:34px}
+#assist .aact button:hover{border-color:#ff9fbf}
+#assist-liste{overflow:auto;padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+#assist .af{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px}
+#assist .af.todo{border-color:#ff9fbf}
+#assist .af header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#assist .af .feu{font-size:11px;padding:2px 8px;border-radius:999px;background:#2a2c36;color:var(--ink)}
+#assist .af p{margin:5px 0 0;color:var(--ink)}#assist .af p.src{color:var(--dim);font-size:11.5px}
+#assist .asup{margin-left:auto;background:none;border:0;cursor:pointer;font-size:14px}
+#assist .aq{margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--dim)}
+#assist .aq button{background:#1d1f27;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer}
+#assist .aq button.on{background:#ff9fbf;color:#111;border-color:#ff9fbf}
+#assist .aq input{flex:1;min-width:140px;background:#0d0e12;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+#assist .aq input[type=number]{flex:0 0 90px;min-width:0}
+#assist-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:17;background:var(--pan);border:1px solid #ff9fbf;border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.5;box-shadow:0 0 30px rgba(255,159,191,.2);max-width:calc(100vw - 32px)}
+#assist-toast button{margin-top:8px;background:#ff9fbf;color:#111;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
 #ceo{position:fixed;left:16px;bottom:40px;z-index:15;width:min(380px,calc(100vw - 32px));background:var(--pan);border:1px solid var(--neon);border-radius:14px;box-shadow:0 0 30px rgba(255,210,31,.15);display:flex;flex-direction:column;max-height:min(640px,82vh)}
 #ceo[hidden]{display:none}
 .ceo-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -231,6 +257,14 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
   <div class="pt-b"><button type="button" id="pontPlay" class="prim">▶ Écouter le discours</button><button type="button" id="pontVoix" aria-pressed="true">🔊 Voix du CEO</button><button type="button" id="pontTexte" aria-expanded="false">📜 Texte complet</button></div>
   <ol id="pontTout" hidden></ol>
 </section>
+<section id="assist" hidden aria-label="Assistante · journal de trading">
+  <div class="ah"><span class="ceo-av" style="border-color:#ff9fbf;color:#ff9fbf">☕</span><span><b>Ton assistante</b><small>Journal de trading · café à chaque connexion</small></span><button id="assist-x" type="button" aria-label="Fermer">✕</button></div>
+  <div id="assist-msg"></div>
+  <div id="assist-resume"></div>
+  <div class="aact"><button type="button" id="assist-maj">🔄 Mettre à jour avec les vrais cours</button><button type="button" id="assist-csv">⬇ Exporter (CSV)</button></div>
+  <div id="assist-liste"></div>
+</section>
+<div id="assist-toast" hidden role="status"></div>
 <section id="ceo" hidden aria-label="Discussion avec le CEO">
   <div class="ceo-h"><span class="ceo-av">★</span><span><b>Le CEO</b><small>Bureau de direction · à côté du logo K</small></span><button id="ceo-x" type="button" aria-label="Fermer">✕</button></div>
   <div id="ceo-fil" aria-live="polite"></div>
@@ -1096,6 +1130,7 @@ function loop(now) {
   for (const k of ['th', 'ph', 'rad', 'tx', 'tz']) camS[k] += (camT[k] - camS[k]) * .06;
   cam.position.set(camS.tx + camS.rad * Math.sin(camS.ph) * Math.sin(camS.th), camS.rad * Math.cos(camS.ph), camS.tz + camS.rad * Math.sin(camS.ph) * Math.cos(camS.th));
   cam.lookAt(camS.tx, 1, camS.tz);
+  animerAssistante(dt);
   animerImmeuble(dt);
   R.render(scene, cam);
   requestAnimationFrame(loop);
@@ -1378,8 +1413,9 @@ function conclureEntree() {
     if (c.dernier && !c.sig.termine) { const ecart = (c.dernier - c.sig.entree) * ENT.sens / c.sig.risque; if (ecart > 0.5) l.push(`Attention : le prix est déjà à ${nbFr(ecart, 1)} R de l’entrée. Entrer maintenant dégrade ton ratio : attends un retour ou passe.`); }
   } else if (c && ENT.actifCours) l.push('\n🎯 Pas de signal OPR dans ce sens aujourd’hui : je n’ai pas de point d’entrée à te proposer selon tes règles.');
   if (c && c.hist && c.hist.n) l.push(`\n📈 Historique de tes règles OPR sur ${ENT.actif} (${c.hist.seances} dernières séances) : ${c.hist.n} trades, ${nbFr(c.hist.reussite * 100, 0)} % gagnants, ${c.hist.moyenneR >= 0 ? '+' : ''}${nbFr(c.hist.moyenneR)} R en moyenne.${c.hist.n < 20 ? ' Petit échantillon : à prendre avec prudence.' : ''}`);
-  l.push('\nAprès l’entrée : vérifie sens, taille, stop et TP sur MT5, et note le trade dans ton journal.\n95 % = respect de ta liste, pas une chance de gain. Ce n’est pas un conseil financier.');
+  l.push('\nAprès l’entrée : vérifie sens, taille, stop et TP sur MT5. Ton assistante a déjà créé la fiche dans ton journal (☕ Mon assistante).\n95 % = respect de ta liste, pas une chance de gain. Ce n’est pas un conseil financier.');
   dire('c', l.join('\n'));
+  jtDepuisCheckup({ actif: ENT.actif === 'autre' ? 'Autre actif' : ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), sig: c && c.sig, date: c && c.date });
   try { const h = lireLS('ceo.entrees.v1', []); h.unshift({ quand: new Date().toISOString(), actif: ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), bloquants: bloque }); localStorage.setItem('ceo.entrees.v1', JSON.stringify(h.slice(0, 100))); } catch (e) { /* stockage indisponible */ }
   log(`CEO : check-up d’entrée ${ENT.actif} ${ENT.sens > 0 ? 'achat' : 'vente'} · ${feu.replace(/^\S+\s/, '')} (${pc} %)`, bloque.length || pc < 80 ? 'down' : pc >= 95 ? 'up' : '');
   finEntree();
@@ -1395,6 +1431,186 @@ $('#ceo-btns').addEventListener('click', (e) => {
   if (k === 's') { ENT.sens = +val; dire('m', b.textContent); poserQuestion(); return; }
   if (k === 'r') { dire('m', b.textContent); const id = QUESTIONS[ENT.i].id; if (val === 'force') ENT.force[id] = true; ENT.rep[id] = val === 'force' ? 'oui' : val; ENT.i++; setTimeout(poserQuestion, 250); }
 }, true);
+
+// --- L'assistante : t'apporte un café à chaque connexion et tient ton journal de trading à jour.
+// Elle crée une fiche à chaque check-up du CEO, remplit toute seule le résultat selon tes règles OPR
+// (vrais cours Twelve Data) et ne te demande que ce qu'elle ne peut pas savoir : pris ou pas, ressenti, leçon.
+const CLE_JT = 'journal.trading.v1';
+const jtLire = () => lireLS(CLE_JT, []);
+const jtEcrire = (l) => { try { localStorage.setItem(CLE_JT, JSON.stringify(l)); } catch (e) { /* stockage plein ou bloqué */ } };
+const dateFr = (d) => d.split('-').reverse().join('/');
+// « Ton bureau », au premier plan au centre : la tasse y est posée
+const TON_BUREAU = { x: 3, z: 13.5 };
+{
+  const bois = M(0x3a2a1c), pied = M(0x1d1e22);
+  box(5, .2, 2.4, bois, TON_BUREAU.x, 1.5, TON_BUREAU.z); box(.2, 1.5, 2.2, pied, TON_BUREAU.x - 2.3, .75, TON_BUREAU.z); box(.2, 1.5, 2.2, pied, TON_BUREAU.x + 2.3, .75, TON_BUREAU.z);
+  box(1.5, 1.3, 1.5, M(0x24324a), TON_BUREAU.x, .65, TON_BUREAU.z + 2); box(1.5, 1.8, .3, M(0x24324a), TON_BUREAU.x, 1.9, TON_BUREAU.z + 2.75);
+  const t = toile(512, 96); t.g.fillStyle = '#ff9fbf'; t.g.font = '700 54px Space Grotesk, sans-serif'; t.g.textAlign = 'center'; t.g.textBaseline = 'middle'; t.g.fillText('★ TON BUREAU', 256, 50); t.t.needsUpdate = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false })); s.scale.set(6, 6 * 96 / 512, 1); s.position.set(TON_BUREAU.x, 4, TON_BUREAU.z); scene.add(s);
+}
+function tasseCafe() {
+  const t = new THREE.Group(), blanc = M(0xffffff, { roughness: .3 });
+  box(.34, .34, .34, blanc, 0, 0, 0, t); box(.28, .04, .28, M(0x3b2210), 0, .16, 0, t); box(.08, .2, .14, blanc, .21, 0, 0, t); box(.6, .05, .6, blanc, 0, -.19, 0, t);
+  const v = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: .35, depthWrite: false })); v.scale.set(.5, .9, 1); v.position.y = .65; t.add(v); t.userData.vapeur = v;
+  return t;
+}
+const assistante = (() => {
+  const g = new THREE.Group(), peau = M(0xf1c7a5), chev = M(0x3b2416), tailleur = M(0x2b2f3d, { roughness: .6 }), revers = M(0x1a1e29), rose = M(0xff7aa8), noir = M(0x0a0a0c, { roughness: .3 });
+  box(.4, .8, .4, M(0x2a2228), -.28, .5, 0, g); box(.4, .8, .4, M(0x2a2228), .28, .5, 0, g); // jambes
+  box(.5, .16, .66, noir, -.28, .08, .06, g); box(.5, .16, .66, noir, .28, .08, .06, g); // escarpins
+  box(1.3, .62, .85, tailleur, 0, 1.08, 0, g); box(1.3, 1.0, .85, tailleur, 0, 1.88, 0, g); // jupe et veste
+  box(.42, .85, .06, M(0xf2f2f2), 0, 1.98, .43, g); box(.12, .85, .07, revers, -.28, 1.95, .44, g); box(.12, .85, .07, revers, .28, 1.95, .44, g); // chemise et revers
+  box(.55, .14, .09, rose, 0, 2.33, .45, g); // foulard
+  box(.36, 1.0, .36, tailleur, -.88, 1.88, 0, g); box(.3, .22, .3, peau, -.88, 1.28, 0, g); // bras gauche
+  box(.36, .36, .95, tailleur, .88, 2.0, .38, g); box(.3, .3, .3, peau, .88, 2.0, .9, g); // bras droit tendu qui porte le café
+  box(1.3, 1.3, 1.15, peau, 0, 3.0, 0, g); // tête
+  box(1.42, .42, 1.27, chev, 0, 3.72, 0, g); box(1.42, 1.15, .3, chev, 0, 3.2, -.56, g); box(.6, .5, .5, chev, 0, 3.95, -.5, g); // cheveux et chignon
+  box(.25, .9, 1.2, chev, -.7, 3.3, -.02, g); box(.25, .9, 1.2, chev, .7, 3.3, -.02, g);
+  box(.16, .16, .05, M(0x111111), -.3, 3.05, .59, g); box(.16, .16, .05, M(0x111111), .3, 3.05, .59, g); box(.34, .07, .05, M(0xb0505a), 0, 2.72, .59, g); // yeux et sourire
+  const tasse = tasseCafe(); tasse.position.set(.88, 2.36, .95); g.add(tasse);
+  const t = toile(512, 96); t.g.fillStyle = '#ff9fbf'; t.g.font = '700 50px Space Grotesk, sans-serif'; t.g.textAlign = 'center'; t.g.textBaseline = 'middle'; t.g.fillText('☕ ASSISTANTE', 256, 50); t.t.needsUpdate = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false })); s.scale.set(4.2, 4.2 * 96 / 512, 1); s.position.y = 5; g.add(s);
+  const depart = { x: RX0 + 6, z: RZ0 + 3.4 };
+  g.position.set(depart.x, 0, depart.z); g.rotation.y = Math.PI; scene.add(g);
+  return { g, tasse, depart, etat: 'attend', cible: null, t: 0, tassePosee: null };
+})();
+function bulle3D(texte) {
+  const t = toile(640, 150), g = t.g; g.fillStyle = 'rgba(20,22,30,.92)'; rr(g, 6, 6, 628, 110, 22); g.fill(); g.strokeStyle = '#ff9fbf'; g.lineWidth = 5; g.stroke();
+  g.fillStyle = '#fff'; g.font = '700 44px Space Grotesk, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(texte, 320, 62); t.t.needsUpdate = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false })); s.scale.set(7, 7 * 150 / 640, 1); s.position.y = 6.3; s.renderOrder = 7; return s;
+}
+function animerAssistante(dt) {
+  const a = assistante, g = a.g; a.t += dt;
+  const v = a.tasse.userData.vapeur; v.position.y = .65 + (a.t * .4 % .5); v.material.opacity = .35 * (1 - (a.t * .4 % .5) / .5);
+  if (a.tassePosee) { const w = a.tassePosee.userData.vapeur; w.position.y = .65 + (a.t * .4 % .5); w.material.opacity = .3 * (1 - (a.t * .4 % .5) / .5); }
+  if (a.etat === 'va' || a.etat === 'retour') {
+    const c = a.cible, dx = c.x - g.position.x, dz = c.z - g.position.z, d = Math.hypot(dx, dz);
+    if (d > .15) { const pas = Math.min(d, dt * 6); g.position.x += dx / d * pas; g.position.z += dz / d * pas; g.rotation.y = Math.atan2(dx, dz); g.position.y = Math.abs(Math.sin(a.t * 9)) * .12; }
+    else if (a.etat === 'va') { // arrivée : elle pose la tasse sur ton bureau
+      g.position.y = 0; g.rotation.y = -Math.PI / 2; a.etat = 'servi'; a.t = 0;
+      a.tasse.visible = false;
+      if (a.tassePosee) scene.remove(a.tassePosee);
+      a.tassePosee = tasseCafe(); a.tassePosee.position.set(TON_BUREAU.x + 1.2, 1.79, TON_BUREAU.z - .2); scene.add(a.tassePosee);
+      a.bulle = bulle3D('Ton café, Kendji ☕'); g.add(a.bulle);
+    } else { g.position.y = 0; g.rotation.y = Math.PI; a.etat = 'attend'; a.tasse.visible = true; }
+  } else if (a.etat === 'servi' && a.t > 12) {
+    if (a.bulle) { g.remove(a.bulle); a.bulle = null; }
+    a.etat = 'retour'; a.cible = a.depart;
+  }
+}
+function servirCafe() {
+  const a = assistante; a.tasse.visible = true; a.etat = 'va'; a.t = 0; a.cible = { x: TON_BUREAU.x + 2.6, z: TON_BUREAU.z };
+  log('Assistante : un café est en route vers ton bureau ☕', 'up');
+}
+
+// --- Journal de trading
+function jtDepuisCheckup({ actif, sens, conformite, feu, sig, date }) {
+  const l = jtLire(), d = date || window.BTMoteur.heureLocale(Math.floor(Date.now() / 1000)).date;
+  let e = l.find((x) => x.date === d && x.actif === actif && x.sens === sens);
+  if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date: d, actif, sens, source: 'check-up du CEO', pris: null, ressenti: '', lecon: '' }; l.unshift(e); }
+  Object.assign(e, { conformite, feu, maj: new Date().toISOString() });
+  if (sig && sig.sens === sens) Object.assign(e, { heure: sig.heure, entree: sig.entree, stop: sig.stop, tp1: sig.tp1, tp2: sig.tp2 });
+  jtEcrire(l); majBadgeAssistante();
+  jtCompleter().then(() => { if (!$('#assist').hidden) rendreAssistante(); }).catch(() => {}); // remplit l'issue selon tes règles
+}
+// Complète les fiches avec les vrais cours : signal OPR du jour et son issue selon tes règles
+async function jtCompleter() {
+  const k = lireLS('an.cle.v1', ''); if (!k) return { ok: false, raison: 'pas de clé Twelve Data' };
+  const AN = window.ANMoteur, l = jtLire(); let ajouts = 0, maj = 0;
+  for (const [actif, etf] of [['US30', 'DIA'], ['US100', 'QQQ']]) {
+    let bars;
+    try { bars = AN.lireTwelveData(await (await fetch(`https://api.twelvedata.com/time_series?symbol=${etf}&interval=15min&outputsize=900&timezone=UTC&apikey=${encodeURIComponent(k)}`)).json()); } catch (e) { continue; }
+    for (const d of window.BTMoteur.seances(bars).slice(-5)) {
+      const o = AN.opr(bars, d); if (!o.signal) continue;
+      const s = o.signal; let e = l.find((x) => x.date === d && x.actif === actif && x.sens === s.sens);
+      if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date: d, actif, sens: s.sens, source: 'signal OPR repéré par l’assistante', pris: null, ressenti: '', lecon: '' }; l.unshift(e); ajouts++; }
+      const avant = JSON.stringify(e);
+      Object.assign(e, { heure: s.heure, entree: s.entree, stop: s.stop, tp1: s.tp1, tp2: s.tp2, etf, suite: s.suite.map((x) => `${x.type} à ${x.heure}`).join(', '), resultatRegles: s.termine ? s.resultatR : null, enCours: !s.termine, latentR: s.termine ? null : s.latentR });
+      if (JSON.stringify(e) !== avant) maj++;
+    }
+  }
+  l.sort((a, b) => (b.date + (b.heure || '')).localeCompare(a.date + (a.heure || ''))); jtEcrire(l); majBadgeAssistante();
+  return { ok: true, ajouts, maj };
+}
+const aCompleter = (e) => e.pris == null || (e.pris && (!e.ressenti || e.resultatPerso == null && e.resultatRegles == null));
+function majBadgeAssistante() { const n = jtLire().filter(aCompleter).length, b = $('#assist-open'); if (b) b.textContent = n ? `☕ Mon assistante · ${n} à compléter` : '☕ Mon assistante'; }
+function statsJournal(l) {
+  const pris = l.filter((e) => e.pris), r = (e) => (e.resultatPerso != null ? e.resultatPerso : e.resultatRegles);
+  const fait = pris.filter((e) => r(e) != null), tot = fait.reduce((s, e) => s + r(e), 0), gagn = fait.filter((e) => r(e) > 0).length;
+  const moy = (arr) => (arr.length ? arr.reduce((s, e) => s + r(e), 0) / arr.length : null);
+  const haut = fait.filter((e) => e.conformite >= 95), bas = fait.filter((e) => e.conformite != null && e.conformite < 95);
+  return { n: fait.length, gagn, tot, mh: moy(haut), mb: moy(bas), nh: haut.length, nb: bas.length, rates: l.filter((e) => e.pris === false && e.resultatRegles != null) };
+}
+const RESSENTIS = ['😌 Serein', '💪 Confiant', '😬 Stressé', '⏳ Impatient', '😤 Frustré', '🤑 Euphorique'];
+function rFmt(x) { return x == null ? '—' : `${x >= 0 ? '+' : ''}${nbFr(x)} R`; }
+function rendreAssistante() {
+  const l = jtLire(), st = statsJournal(l), box = $('#assist-liste');
+  const resume = [`<b>${l.length}</b> fiche(s) · <b>${l.filter(aCompleter).length}</b> à compléter`];
+  if (st.n) resume.push(`trades pris : <b>${st.n}</b> · ${nbFr(st.gagn / st.n * 100, 0)} % gagnants · total <b>${rFmt(st.tot)}</b>`);
+  if (st.nh && st.nb) resume.push(`check-up ≥ 95 % : ${rFmt(st.mh)} en moyenne (${st.nh}) · sous 95 % : ${rFmt(st.mb)} (${st.nb})`);
+  if (st.rates.length) resume.push(`signaux non pris : ${st.rates.length}, ils auraient fait ${rFmt(st.rates.reduce((s, e) => s + e.resultatRegles, 0))} selon tes règles`);
+  $('#assist-resume').innerHTML = resume.join('<br>');
+  box.innerHTML = l.length ? l.map((e) => {
+    const niv = e.entree != null ? `Entrée ${nbFr(e.entree)} · Stop ${nbFr(e.stop)} · TP1 ${nbFr(e.tp1)} · TP2 ${nbFr(e.tp2)}${e.etf ? ` (ETF ${e.etf})` : ''}` : 'Niveaux non disponibles';
+    const issue = e.resultatRegles != null ? `Selon tes règles : <b>${rFmt(e.resultatRegles)}</b>${e.suite ? ` (${esc(e.suite)})` : ''}` : e.enCours ? `En cours selon tes règles : ${rFmt(e.latentR)}` : 'Issue pas encore connue';
+    const q = [];
+    if (e.pris == null) q.push(`<div class="aq">As-tu pris ce trade ? <button data-a="pris:1" data-id="${e.id}">✔ Oui</button><button data-a="pris:0" data-id="${e.id}">✖ Non</button></div>`);
+    if (e.pris) {
+      q.push(`<div class="aq">Ressenti : ${RESSENTIS.map((r) => `<button data-a="ress:${r}" data-id="${e.id}" class="${e.ressenti === r ? 'on' : ''}">${r}</button>`).join('')}</div>`);
+      q.push(`<div class="aq">Ton résultat réel (en R) : <input type="number" step="0.1" data-a="res" data-id="${e.id}" value="${e.resultatPerso ?? ''}" placeholder="${e.resultatRegles != null ? nbFr(e.resultatRegles) : 'ex. 1'}"></div>`);
+    }
+    q.push(`<div class="aq">Leçon / note : <input type="text" data-a="lecon" data-id="${e.id}" value="${esc(e.lecon || '')}" placeholder="ex. entré trop tôt, bien attendu le rejet…"></div>`);
+    return `<article class="af ${aCompleter(e) ? 'todo' : ''}"><header><b>${dateFr(e.date)} · ${esc(e.actif)} · ${e.sens > 0 ? 'ACHAT' : 'VENTE'}</b>${e.heure ? ` à ${e.heure}` : ''}${e.feu ? `<span class="feu">${esc(e.feu)} · ${e.conformite} %</span>` : ''}<button class="asup" data-a="sup" data-id="${e.id}" aria-label="Supprimer">🗑</button></header>
+      <p>${niv}</p><p>${issue}</p><p class="src">Source : ${esc(e.source)}${e.pris === true ? ' · pris' : e.pris === false ? ' · non pris' : ''}</p>${q.join('')}</article>`;
+  }).join('') : '<p class="muted">Ton journal est vide. Fais un check-up avec le CEO avant ton prochain trade : je créerai la fiche toute seule.</p>';
+}
+function jtModifier(id, f) { const l = jtLire(), e = l.find((x) => x.id === id); if (!e) return; f(e, l); jtEcrire(l.filter((x) => !x.supprime)); majBadgeAssistante(); }
+function ouvrirAssistante() {
+  $('#assist').hidden = false; rendreAssistante();
+  const n = jtLire().filter(aCompleter).length;
+  $('#assist-msg').textContent = n ? `Bonjour Kendji ! Il reste ${n} fiche(s) à compléter. Je remplis les niveaux et l’issue toute seule, il me manque juste ce que toi seul sais.` : 'Ton journal est à jour. Je mets à jour les résultats avec les vrais cours dès que tu cliques sur « Mettre à jour ».';
+}
+$('#assist-open').addEventListener('click', ouvrirAssistante);
+$('#assist-x').addEventListener('click', () => { $('#assist').hidden = true; });
+$('#assist-maj').addEventListener('click', async () => {
+  const b = $('#assist-maj'); b.disabled = true; b.textContent = 'Je vérifie les cours…';
+  const r = await jtCompleter(); b.disabled = false; b.textContent = '🔄 Mettre à jour avec les vrais cours';
+  $('#assist-msg').textContent = r.ok ? `C’est fait : ${r.ajouts} nouvelle(s) fiche(s), ${r.maj} mise(s) à jour.` : 'Il me faut ta clé Twelve Data (salle d’analyse) pour lire les vrais cours.';
+  rendreAssistante();
+});
+$('#assist-csv').addEventListener('click', () => {
+  const l = jtLire(), cols = ['date', 'heure', 'actif', 'sens', 'entree', 'stop', 'tp1', 'tp2', 'conformite', 'feu', 'pris', 'resultatRegles', 'resultatPerso', 'ressenti', 'lecon', 'source'];
+  const csv = [cols.join(';'), ...l.map((e) => cols.map((c) => { const v = c === 'sens' ? (e.sens > 0 ? 'achat' : 'vente') : e[c]; return `"${String(v ?? '').replace(/"/g, '""')}"`; }).join(';'))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'journal-de-trading.csv'; a.click();
+});
+$('#assist-liste').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-a]'); if (!b) return; const [k, v] = b.dataset.a.split(':');
+  if (k === 'pris') jtModifier(b.dataset.id, (e) => { e.pris = v === '1'; });
+  if (k === 'ress') jtModifier(b.dataset.id, (e) => { e.ressenti = b.dataset.a.slice(5); });
+  if (k === 'sup' && confirm('Supprimer cette fiche du journal ?')) jtModifier(b.dataset.id, (e) => { e.supprime = true; });
+  rendreAssistante();
+});
+$('#assist-liste').addEventListener('change', (ev) => {
+  const i = ev.target.closest('input[data-a]'); if (!i) return;
+  if (i.dataset.a === 'res') jtModifier(i.dataset.id, (e) => { const x = parseFloat(String(i.value).replace(',', '.')); e.resultatPerso = Number.isFinite(x) ? x : null; });
+  if (i.dataset.a === 'lecon') jtModifier(i.dataset.id, (e) => { e.lecon = i.value.trim(); });
+  rendreAssistante();
+});
+
+// --- À chaque connexion (une fois par visite) : café, puis mise à jour du journal
+(function accueil() {
+  let deja = false; try { deja = sessionStorage.getItem('assistante.cafe') === '1'; sessionStorage.setItem('assistante.cafe', '1'); } catch (e) { /* ignore */ }
+  majBadgeAssistante();
+  if (deja) return;
+  setTimeout(async () => {
+    servirCafe();
+    const t = $('#assist-toast'), n0 = jtLire().filter(aCompleter).length;
+    t.innerHTML = `<b>☕ Bonjour Kendji !</b> Ton assistante t’apporte un café à ton bureau.${n0 ? `<br>Ton journal : ${n0} fiche(s) à compléter.` : ''}<br><button type="button" id="assist-toast-ouvrir">Ouvrir mon journal</button>`;
+    t.hidden = false; $('#assist-toast-ouvrir').onclick = () => { t.hidden = true; ouvrirAssistante(); };
+    setTimeout(() => { t.hidden = true; }, 14000);
+    const r = await jtCompleter(); if (r.ok && r.ajouts) log(`Assistante : ${r.ajouts} signal(aux) OPR ajouté(s) au journal`, 'up');
+  }, 2500);
+})();
 
 // --- Grand écran de l'étage 02 : chandeliers du US100 ou du US30, en direct, avec le rectangle OPR du bot
 function dessinerBougies(g, W, H, nom, grand) {
@@ -1579,6 +1795,7 @@ cv.addEventListener('pointerup', (e) => {
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
   if (pontActif) { if (ray.intersectObject(ceoPont, true).length) lancerDiscours(); return; }
   if (ray.intersectObject(ceo, true).length) return ouvrirCEO();
+  if (ray.intersectObject(assistante.g, true).length) return ouvrirAssistante();
   if (ray.intersectObject(ecranM).length) return ouvrirGrand();
   const cad = ray.intersectObjects(cadres)[0]; if (cad) { const u = cad.object.userData, d = $('#citation'); cadreActif = u; d.querySelector('.lbl').textContent = u.role.toUpperCase(); d.querySelector('p').textContent = '« ' + u.cit + ' »'; d.querySelector('small').textContent = '— ' + u.nom; $('#portraitBox').hidden = false; d.hidden = false; return; }
   if (panneauCitation && ray.intersectObject(panneauCitation).length) { const d = $('#citation'); $('#portraitBox').hidden = true; d.querySelector('.lbl').textContent = 'CITATION DU JOUR'; d.querySelector('p').textContent = '« ' + citationDuJour[0] + ' »'; d.querySelector('small').textContent = '— ' + citationDuJour[1] + ' (traduit de l’anglais)'; d.hidden = false; return; }
