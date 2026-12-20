@@ -37,7 +37,7 @@ Bouton « Salle d'analyse » (ou adresse `#analyse`) : le check-up de 17h45 sur 
 
 ## Alertes Telegram
 
-Tâche GitHub Actions (`.github/workflows/alertes.yml`) lancée du lundi au vendredi toutes les 15 min, de 17h00 à 00h45 heure de La Réunion. Elle envoie sur Telegram : le check-up de 17h45 (tendances H4/H1/M15, repères d'hier), puis pour US30 et US100 le rectangle de 18h30, la cassure, le signal OPR avec ses niveaux et la suite (TP1, TP2, stop). Chaque alerte n'est envoyée qu'une fois.
+Tâche GitHub Actions (`.github/workflows/alertes.yml`) lancée du lundi au vendredi toutes les 15 min, de 17h00 à 00h45 heure de La Réunion. Elle envoie sur Telegram, avec une image à chaque fois : le check-up de 17h45 (tableau des tendances H4/H1/M15, mini-courbes et repères d'hier), puis pour US30 et US100 un graphique en bougies 15 min avec le rectangle de 18h30, la cassure, le signal OPR (entrée, stop, TP1, TP2) et la suite (✓ objectifs, ✕ stop). Le texte reste en légende. Chaque alerte n'est envoyée qu'une fois. Images : `alertes/graphique.js` (SVG converti en PNG par @resvg/resvg-js).
 
 Secrets à créer dans Settings > Secrets and variables > Actions : `TWELVE_DATA_KEY`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`. Test : onglet Actions > Alertes Telegram > Run workflow.
 Tests : `node --test tests/alertes.test.js`

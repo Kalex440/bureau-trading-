@@ -35,6 +35,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Installer le moteur d'images des graphiques
+        run: npm install --no-audit --no-fund --omit=dev
       - name: Analyser et envoyer les alertes
         run: node alertes/alertes.js
         env:

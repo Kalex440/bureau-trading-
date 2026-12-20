@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const M = require('../backtest/moteur.js');
 const A = require('../backtest/checkup-moteur.js');
+const G = require('./graphique.js');
 
 const ACTIFS = [
   { cle: 'US30', nom: 'US30', symbole: 'DIA', opr: true, dec: 2, suivi: 'ETF DIA' },
@@ -71,6 +72,31 @@ async function envoyer(texte) {
   const j = await r.json(); if (!j.ok) throw new Error(`Telegram a refusé le message : ${j.description}`);
 }
 
+// Envoie une image avec sa légende. Si l'image n'a pas pu être créée ou est refusée, envoie le texte seul.
+async function envoyerPhoto(fabriquerSvg, legende) {
+  let image = null;
+  try { image = G.png(fabriquerSvg()); } catch (e) { console.error(`Image non créée : ${e.message}`); }
+  if (!image || legende.length > 1024) return envoyer(legende);
+  const f = new FormData();
+  f.append('chat_id', process.env.TELEGRAM_CHAT_ID); f.append('caption', legende); f.append('parse_mode', 'HTML');
+  f.append('photo', new Blob([image], { type: 'image/png' }), 'graphique.png');
+  const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_TOKEN}/sendPhoto`, { method: 'POST', body: f });
+  const j = await r.json(); if (!j.ok) { console.error(`Photo refusée (${j.description}), envoi du texte.`); return envoyer(legende); }
+}
+
+// Regroupe les nouveaux événements d'un actif dans un seul message : le graphique du moment + les textes en légende
+function messagesOPR(a, bars, date, evts) {
+  if (!evts.length) return [];
+  const msgs = [], legende = [];
+  for (const e of evts) {
+    if ([...legende, e.texte].join('\n\n').length > 1000 && legende.length) { msgs.push({ cles: [], texte: legende.join('\n\n') }); legende.length = 0; }
+    legende.push(e.texte);
+  }
+  msgs.push({ cles: [], texte: legende.join('\n\n'), image: () => G.svgOPR(a, bars, date) });
+  msgs[msgs.length - 1].cles = evts.map((e) => e.cle);
+  return msgs;
+}
+
 async function principal() {
   const manquants = ['TWELVE_DATA_KEY', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT_ID'].filter((v) => !process.env[v]);
   if (manquants.length) { // pas encore configuré : on attend sans échouer (sauf lors d'un test manuel)
@@ -86,17 +112,22 @@ async function principal() {
   for (const [i, a] of ACTIFS.entries()) { donnees[a.cle] = await chargerActif(a, process.env.TWELVE_DATA_KEY); if (i < ACTIFS.length - 1) await new Promise((r) => setTimeout(r, 1500)); }
 
   const messages = [];
-  if (test) messages.push({ cle: null, texte: '✅ <b>Alertes du bureau de trading branchées.</b> Tu recevras le check-up à 17h45 puis les étapes de l’OPR (rectangle, cassure, signal, TP et stop), du lundi au vendredi.' });
-  if ((maintenant.min >= CHECKUP && !deja.has(`${date}:checkup`)) || test) messages.push({ cle: test ? null : `${date}:checkup`, texte: resumeCheckup(donnees, date) });
+  if (test) messages.push({ cles: [], texte: '✅ <b>Alertes du bureau de trading branchées.</b> Tu recevras le check-up à 17h45 puis les étapes de l’OPR (rectangle, cassure, signal, TP et stop), avec un graphique à chaque fois, du lundi au vendredi.' });
+  if ((maintenant.min >= CHECKUP && !deja.has(`${date}:checkup`)) || test) messages.push({ cles: test ? [] : [`${date}:checkup`], texte: resumeCheckup(donnees, date), image: () => G.svgCheckup(ACTIFS, donnees, date) });
   for (const a of ACTIFS.filter((x) => x.opr)) {
     const d = donnees[a.cle]; if (!d.bars || !d.bars.length) continue;
-    if (M.heureLocale(d.bars[d.bars.length - 1][0]).date !== date) continue; // marché pas encore ouvert aujourd'hui
-    messages.push(...evenementsOPR(a, d.bars, date, deja));
+    const ouvert = M.heureLocale(d.bars[d.bars.length - 1][0]).date === date; // marché déjà ouvert aujourd'hui ?
+    const msgs = ouvert ? messagesOPR(a, d.bars, date, evenementsOPR(a, d.bars, date, deja)) : [];
+    if (test && !msgs.length) { // aperçu : graphique de la dernière séance disponible
+      const derniere = M.seances(d.bars).pop();
+      if (derniere) messages.push({ cles: [], texte: `🖼 <b>${a.nom}</b> · aperçu du graphique OPR (séance du ${derniere.split('-').reverse().join('/')}).`, image: () => G.svgOPR(a, d.bars, derniere) });
+    }
+    messages.push(...msgs);
   }
-  for (const m of messages) { await envoyer(m.texte); if (m.cle) deja.add(m.cle); }
+  for (const m of messages) { if (m.image) await envoyerPhoto(m.image, m.texte); else await envoyer(m.texte); m.cles.forEach((k) => deja.add(k)); }
   fs.writeFileSync(FICHIER_ETAT, JSON.stringify({ envoyes: [...deja] }));
   console.log(`${date} ${M.texteHeure(maintenant.min)} : ${messages.length} message(s) envoyé(s).`);
 }
 
 if (require.main === module) principal().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { evenementsOPR, resumeCheckup, ACTIFS, principal };
+module.exports = { evenementsOPR, messagesOPR, resumeCheckup, ACTIFS, principal };

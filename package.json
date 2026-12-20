@@ -1,0 +1,9 @@
+{
+  "name": "bureau-trading",
+  "private": true,
+  "description": "Dépendances de la tâche d'alertes Telegram (images des graphiques).",
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "dejavu-fonts-ttf": "^2.37.3"
+  }
+}

@@ -60,17 +60,17 @@
     if (iRef < 0) return { phase: 'attente', texte: 'La bougie de 18h30 n’est pas encore clôturée.' };
     const ref = bars[iRef], rect = { haut: ref[2], bas: ref[3], hauteur: ref[2] - ref[3] };
     const heure = (i) => M.texteHeure(M.heureLocale(bars[i][0] + 900).min);
-    const res = { rect, phase: 'cassure', texte: 'Rectangle tracé : attends une clôture en dehors.', planB: false };
+    const res = { rect, iRef, phase: 'cassure', texte: 'Rectangle tracé : attends une clôture en dehors.', planB: false };
     let dir = 0, iCassure = -1, iSignal = -1;
     for (let i = iRef + 1; i < bars.length && i <= iRef + ATTENTE_MAX * 2; i++) {
       const c = bars[i][4];
       if (!dir) {
-        if (c > rect.haut || c < rect.bas) { dir = c > rect.haut ? 1 : -1; iCassure = i; res.cassure = { sens: dir, heure: heure(i) }; }
+        if (c > rect.haut || c < rect.bas) { dir = c > rect.haut ? 1 : -1; iCassure = i; res.cassure = { sens: dir, heure: heure(i), i }; }
         else if (i - iRef >= ATTENTE_MAX) { res.phase = 'rien'; res.texte = 'Pas de cassure nette : pas de trade aujourd’hui selon tes règles.'; return res; }
         continue;
       }
       // plan B : clôture de l'autre côté du rectangle avant le pullback
-      if (dir > 0 ? c < rect.bas : c > rect.haut) { dir = -dir; iCassure = i; res.planB = true; res.cassure = { sens: dir, heure: heure(i) }; continue; }
+      if (dir > 0 ? c < rect.bas : c > rect.haut) { dir = -dir; iCassure = i; res.planB = true; res.cassure = { sens: dir, heure: heure(i), i }; continue; }
       const [, , h, l] = bars[i], bord = dir > 0 ? rect.haut : rect.bas;
       const touche = dir > 0 ? l <= bord : h >= bord, rejet = dir > 0 ? c > bord : c < bord;
       if (touche && rejet) { iSignal = i; break; }
@@ -79,12 +79,12 @@
     if (!dir) return res;
     if (iSignal < 0) { res.phase = 'pullback'; res.texte = `Cassure du ${dir > 0 ? 'haut' : 'bas'} à ${res.cassure.heure}${res.planB ? ' (plan B)' : ''} : attends le retour sur le bord avec une bougie de rejet.`; return res; }
     const b = bars[iSignal], entree = b[4], stop = dir > 0 ? b[3] : b[2], R = Math.abs(entree - stop) || rect.hauteur / 2;
-    const sig = { sens: dir, heure: heure(iSignal), entree, stop: entree - dir * R, tp1: entree + dir * R, tp2: entree + dir * 2 * R, risque: R };
+    const sig = { sens: dir, heure: heure(iSignal), i: iSignal, entree, stop: entree - dir * R, tp1: entree + dir * R, tp2: entree + dir * 2 * R, risque: R };
     res.signal = sig; res.phase = 'signal';
     // Que s'est-il passé depuis ? (même règle prudente que la salle de backtest)
     const pos = M.ouvrir({ sens: dir, entree, stop: sig.stop });
     for (let i = iSignal + 1; i < bars.length && !pos.ferme; i++) M.avancer(pos, bars[i]);
-    sig.suite = pos.evenements.map((e) => ({ type: e.type, heure: M.texteHeure(M.heureLocale(e.t + 900).min), r: e.r }));
+    sig.suite = pos.evenements.map((e) => ({ type: e.type, heure: M.texteHeure(M.heureLocale(e.t + 900).min), r: e.r, t: e.t, prix: e.prix }));
     sig.termine = !!pos.ferme; sig.resultatR = pos.resultatR;
     sig.latentR = M.latentR(pos, bars[bars.length - 1][4]);
     res.texte = `Signal ${dir > 0 ? 'd’achat' : 'de vente'} selon tes règles à ${sig.heure}${res.planB ? ' (plan B)' : ''}.`;
