@@ -9,9 +9,13 @@ L'immeuble : rez-de-chaussée (salles de backtest et d'analyse, cliquables), ét
 Les bots et leurs trades restent simulés, mais leurs prix suivent le vrai marché quand une source est branchée (ligne « Cours » à gauche) :
 
 - Crypto (étage 03) : Binance, sans clé (CoinGecko en secours), toutes les 10 s.
-- Forex et US500 (étage 01), or, US100 et US30 (étage 02) : Twelve Data, avec la clé gratuite saisie dans la salle d'analyse (même clé). Étage 01 toutes les 3 min, étage 02 toutes les 2 min, seulement pour l'étage affiché et quand l'onglet est visible, pour ménager les 800 crédits par jour de l'offre gratuite.
-- Indices : l'offre gratuite ne fournit pas les indices, on suit les ETF qui les répliquent (US500 ≈ SPY × 10, US100 ≈ QQQ × 41, US30 ≈ DIA × 100). Les mouvements sont réels, le niveau en points est approché. GER40 reste simulé.
+- Forex (étage 01) et or (étage 02) : Twelve Data, avec la clé gratuite saisie dans la salle d'analyse (même clé), toutes les 3 min, seulement pour l'étage affiché, quand l'onglet est visible et le marché ouvert, pour rester dans les 800 requêtes par jour de l'offre gratuite.
+- US30, US100, US500, GER40 : l'offre gratuite de Twelve Data ne fournit pas les indices ; on suit leurs ETF (DIA, QQQ, SPY, EWG) aux heures de la bourse de New York, convertis à l'échelle de l'indice par un facteur approximatif. Lien « caler sur mon MT5 » dans la ligne Cours : on tape le prix de son courtier et le facteur est recalculé (gardé dans le navigateur).
 - Un cours réel est affiché tel quel, sans bruit ni lissage.
+
+## Horaires des marchés
+
+`backtest/marches.js` : forex du dimanche 17h au vendredi 17h (New York), indices US et or du dimanche 18h au vendredi 17h avec pause de 17h à 18h, GER40 de 8h à 22h (Francfort) en semaine, crypto 24 h/24. Jours fériés pris en compte : 25 décembre et 1er janvier. Marché fermé : les prix sont figés, les bots attendent la réouverture et aucun cours n'est redemandé. Tests : `node --test tests/marches.test.js`
 
 En ligne : https://kalex440.github.io/bureau-trading-/
 

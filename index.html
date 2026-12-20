@@ -228,7 +228,7 @@ window.ouvrirSalle = function (nom) {
 <div id="ecranBar" role="group" aria-label="Grand écran">📺 Grand écran <span id="ecranBtns" style="display:contents"></span><button class="ebtn" type="button" id="ecranZoom" aria-label="Voir le graphique en grand">⤢ Agrandir</button></div>
 <div id="grand" hidden role="dialog" aria-modal="true" aria-label="Graphique en grand"><div class="grand-box">
   <div class="grand-h"><b id="grandTitre">GRAND ÉCRAN</b><span id="grandBtns" style="display:contents"></span><button class="ebtn" type="button" id="grandX" aria-label="Fermer">✕</button></div>
-  <canvas id="grandCv" role="img" aria-label="Graphique en chandeliers japonais, cours simulé"></canvas>
+  <canvas id="grandCv" role="img" aria-label="Graphique en chandeliers japonais"></canvas>
 </div></div>
 <div id="citation" hidden role="dialog" aria-label="Citation du jour"><div class="lbl">CITATION DU JOUR</div><p style="margin:0"></p><small></small><div id="portraitBox" hidden style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><label class="ebtn" style="border-color:var(--line);display:inline-flex;align-items:center">🖼 Changer l’image<input id="portraitFile" type="file" accept="image/*" hidden></label><button class="ebtn" type="button" id="portraitReset" style="border-color:var(--line)">Remettre la silhouette</button><span id="portraitMsg" style="color:var(--dim);font-size:12px;align-self:center"></span></div><button class="cacher" type="button" aria-label="Fermer" onclick="this.parentNode.hidden=true">✕</button></div>
 <div id="rapport" hidden role="dialog" aria-modal="true" aria-label="Rapport du bot"><div class="rp-doc"></div></div>
@@ -236,6 +236,7 @@ window.ouvrirSalle = function (nom) {
 <canvas id="scene" aria-label="Bureau de trading en 3D : postes de travail, salon, écran mural de résultats et horloges des sessions"></canvas>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="backtest/marches.js?v=20261220a"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
@@ -616,7 +617,7 @@ function lancerEtage(i) {
   A.forEach((a) => scene.remove(a.g)); postes.forEach((p) => { p.agent = null; p.s.material.opacity = 0; }); postesOPR.forEach((p) => { p.agent = null; });
   P = {}; E.paires.forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px) }; for (let k = 0; k < 60; k++) pasPrix(P[n]); P[n].ouv = P[n].px; P[n].journee = [P[n].px]; for (let k = 0; k < 240; k++) pasPrix(P[n]); });
   (E.extra || []).forEach(([n, px, vol, val, dec]) => { P[n] = { px, vol, val, dec, hist: Array.from({ length: 60 }, () => px), ecranSeul: true }; P[n].ouv = px; P[n].journee = [px]; for (let k = 0; k < 240; k++) pasPrix(P[n]); });
-  clos = 0; courbe = [0]; journal = [];
+  clos = 0; courbe = [0]; journal = []; fermesAvant = null;
   A = E.setups.map((setup, k) => {
     const g = bonhomme(COULEURS[k % COULEURS.length]);
     const paire = E.paires[k % E.paires.length][0]; g.add(badge(paire));
@@ -633,16 +634,26 @@ function lancerEtage(i) {
 }
 // --- Cours réels : les bots restent simulés, mais leurs prix suivent le vrai marché quand une source est branchée.
 // Crypto : Binance (sans clé), CoinGecko en secours. Forex et or : Twelve Data, avec la clé saisie dans la salle d'analyse.
-// Indices : l'offre gratuite de Twelve Data ne fournit pas les indices eux-mêmes, on suit donc les ETF qui les répliquent
-// (SPY ≈ US500/10, QQQ ≈ US100/41, DIA ≈ US30/100) : mouvements réels, niveau en points approché. GER40 reste simulé.
-// Un cours réel est affiché tel quel (sans bruit ni lissage) dès qu'il est reçu.
-const FACTEUR = { US500: 10, US100: 41, US30: 100 };
-const PROXY = { US500: 'SPY', US100: 'QQQ', US30: 'DIA' };
+// Indices : l'offre gratuite de Twelve Data ne les fournit pas ; on suit leurs ETF (DIA, QQQ, SPY, EWG) à la bourse de New York,
+// convertis à l'échelle de l'indice par un facteur approximatif, recalable sur le prix MT5 (« caler sur mon MT5 »).
+// Marché fermé (week-end, pause, jours fériés : backtest/marches.js) : prix figés, bots au repos, et aucune requête inutile.
+const ETF = { US30: { s: 'DIA', x: 100 }, US100: { s: 'QQQ', x: 41.1 }, US500: { s: 'SPY', x: 10.04 }, GER40: { s: 'EWG', x: 590 } };
 const REEL = [
   { src: 'td', ms: 180000, map: { EURUSD: 'EUR/USD', USDCAD: 'USD/CAD', USDJPY: 'USD/JPY', GBPUSD: 'GBP/USD', US500: 'SPY' } },
-  { src: 'td', ms: 120000, map: { XAUUSD: 'XAU/USD', US100: 'QQQ', US30: 'DIA' } },
+  { src: 'td', ms: 180000, map: { XAUUSD: 'XAU/USD', US30: 'DIA', US100: 'QQQ', GER40: 'EWG' } },
   { src: 'crypto', ms: 10000, map: { BTCUSD: ['BTCUSDT', 'bitcoin'], ETHUSD: ['ETHUSDT', 'ethereum'], SOLUSD: ['SOLUSDT', 'solana'], XRPUSD: ['XRPUSDT', 'ripple'] } },
 ];
+const dernierETF = {};
+const lireFacteurs = () => { try { return JSON.parse(localStorage.getItem('bt.facteurs.v1')) || {}; } catch (e) { return {}; } };
+const facteur = (n) => lireFacteurs()[n] || ETF[n].x;
+function calerMT5(n) {
+  if (!dernierETF[n]) { alert(`Le cours de ${ETF[n].s} n'est pas encore chargé : réessaie dans un instant.`); return; }
+  const v = parseFloat(String(prompt(`Prix ${n} sur ton MT5 maintenant (pour caler l'échelle sur ton courtier) :`, (dernierETF[n] * facteur(n)).toFixed(1)) || '').replace(',', '.'));
+  if (!(v > 0)) return;
+  const f = lireFacteurs(); f[n] = v / dernierETF[n]; try { localStorage.setItem('bt.facteurs.v1', JSON.stringify(f)); } catch (e) {}
+  if (P[n]) { delete P[n].reel; appliquerReel(n, v); }
+  log(`${n} calé sur ton MT5 : ${v.toFixed(1)}`); majSource();
+}
 let reelTimer = null, reelMaj = 0, reelSrc = '', reelErr = '';
 const cleTD = () => { try { return JSON.parse(localStorage.getItem('an.cle.v1')) || ''; } catch (e) { return ''; } };
 function appliquerReel(n, px) {
@@ -672,11 +683,17 @@ async function chercherReel() {
       if (i !== S.etage) return; Object.entries(prix).forEach(([n, v]) => appliquerReel(n, v));
     } else {
       const k = cleTD(); if (!k) { reelErr = ''; majSource(); return; }
-      const syms = Object.values(R.map);
+      // premier chargement : tous les cours (même marché fermé, pour afficher le dernier prix) ; ensuite seulement les marchés ouverts
+      const aDemander = Object.entries(R.map).filter(([n]) => P[n] && (!P[n].reel || (ETF[n] ? Marches.nyseOuvert() : Marches.ouvert(n))));
+      if (!aDemander.length) { reelErr = ''; majSource(); return; }
+      const syms = aDemander.map(([, sy]) => sy);
       const r = await fetch(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(syms.join(','))}&apikey=${encodeURIComponent(k)}`);
       const j = await r.json(); if (j.status === 'error' || j.code) throw new Error(j.message || 'erreur Twelve Data');
       if (i !== S.etage) return; reelSrc = 'Twelve Data';
-      Object.entries(R.map).forEach(([n, sy]) => { const o = syms.length === 1 ? j : j[sy]; if (o && o.status !== 'error') appliquerReel(n, +o.price * (FACTEUR[n] || 1)); });
+      aDemander.forEach(([n, sy]) => {
+        const o = syms.length === 1 ? j : j[sy]; if (!o || o.status === 'error' || !(+o.price > 0)) return;
+        if (ETF[n]) { dernierETF[n] = +o.price; appliquerReel(n, +o.price * facteur(n)); } else appliquerReel(n, +o.price);
+      });
     }
     reelMaj = Date.now(); reelErr = '';
   } catch (e) { reelErr = !e.message || /fetch|network/i.test(e.message) ? 'connexion impossible, nouvel essai bientôt' : e.message; }
@@ -685,12 +702,15 @@ async function chercherReel() {
 function majSource() {
   const el = $('#source'); if (!el) return; const R = REEL[S.etage], E = ETAGES[S.etage];
   const reels = Object.keys(P).filter((n) => P[n].reel), sim = Object.keys(P).filter((n) => !reels.includes(n));
-  const nomReel = (n) => PROXY[n] ? `${esc(n)} <span title="Niveau approché à partir de l'ETF ${PROXY[n]} × ${FACTEUR[n]}">≈ ${PROXY[n]}×${FACTEUR[n]}</span>` : esc(n);
   const age = reelMaj ? Math.round((Date.now() - reelMaj) / 1000) : 0;
   let t;
-  if (reels.length) t = `COURS · <b style="color:var(--up)">réels</b> (${esc(reelSrc)}) : ${reels.map(nomReel).join(', ')}${sim.length ? ` · simulés : ${sim.map(esc).join(', ')}` : ''} · il y a ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'}`;
+  if (reels.length) t = `COURS · <b style="color:var(--up)">réels</b> (${esc(reelSrc)}) : ${reels.map(esc).join(', ')}${sim.length ? ` · simulés : ${sim.map(esc).join(', ')}` : ''} · il y a ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'}`;
   else if (R.src === 'td' && !cleTD()) t = `COURS · <b>simulés</b> · pour les vrais cours, mets ta clé Twelve Data dans la <a href="#analyse" style="color:var(--neon)">salle d’analyse</a>`;
   else t = `COURS · <b>simulés</b> · connexion aux vrais cours en cours…`;
+  const etf = reels.filter((n) => ETF[n]);
+  if (etf.length) t += ` · indices ≈ via ETF ${etf.map((n) => esc(ETF[n].s)).join(', ')} (heures de New York) · caler sur mon MT5 : ${etf.map((n) => `<a href="#" data-caler="${n}" style="color:var(--neon)">${n}</a>`).join(' ')}`;
+  const fermes = Object.keys(P).filter((n) => !Marches.ouvert(n));
+  if (fermes.length) t = `<b style="color:var(--down)">MARCHÉ FERMÉ</b> : ${fermes.map(esc).join(', ')} · prix figés et bots au repos jusqu'à la réouverture · ` + t;
   if (reelErr) t += ` · <span style="color:var(--down)">${esc(reelErr)}</span>`;
   el.innerHTML = t;
 }
@@ -699,6 +719,7 @@ function demarrerReel() {
   chercherReel(); reelTimer = setInterval(chercherReel, REEL[S.etage].ms);
 }
 setInterval(majSource, 5000);
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-caler]'); if (a) { e.preventDefault(); calerMT5(a.dataset.caler); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) chercherReel(); });
 function pasPrix(p) { p.px = p.reel ? p.reel : Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift();
   if (p.journee) { p.cc ||= { o: p.px, h: p.px, l: p.px, c: p.px, n: 0 }; const b = p.cc; b.h = Math.max(b.h, p.px); b.l = Math.min(b.l, p.px); b.c = p.px; if (++b.n >= 6) { (p.bg ||= []).push(b); if (p.bg.length > 90) p.bg.shift(); p.cc = null; } } if (p.journee) { p.journee.push(p.px); if (p.journee.length > 3000) p.journee.shift(); } }
@@ -755,7 +776,7 @@ function majListe() {
   }
   A.forEach((a, k) => {
     const li = $ag.children[k]; li.className = (a.pos ? 'op' : a.etat === 'repos' ? '' : 'marche') + (a.opr ? ' opr' : '');
-    li.querySelector('small').textContent = a.opr ? `${heureOPR(a.bougies.length)} · ${a.note}` : `${a.paire} · ${a.pos ? 'en opération' : a.etat === 'repos' ? 'au repos' : 'se déplace'}`;
+    li.querySelector('small').textContent = !Marches.ouvert(a.paire) ? `${a.paire} · marché fermé, attend la réouverture` : a.opr ? `${heureOPR(a.bougies.length)} · ${a.note}` : `${a.paire} · ${a.pos ? 'en opération' : a.etat === 'repos' ? 'au repos' : 'se déplace'}`;
     const v = a.pos ? pnlDe(a) : null, b = li.querySelector('b'); b.textContent = v === null ? '' : fmt(v); b.className = 'mono ' + (v === null ? '' : v >= 0 ? 'up' : 'down');
   });
   const op = A.filter((a) => a.pos).length; $('#nOp').textContent = op; $('#nRep').textContent = A.length - op; $('#agTot').textContent = A.length;
@@ -783,9 +804,14 @@ $('#floors').addEventListener('click', (e) => { const b = e.target.closest('[dat
 $('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; S.mode = b.dataset.m; document.querySelectorAll('#mode button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
 
 // --- Simulation : un agent se lève quand sa stratégie a un signal, s'assoit, trade, puis retourne au salon
+let fermesAvant = null;
 function tickSim() {
-  Object.values(P).forEach(pasPrix);
+  const ouv = {}; Object.keys(P).forEach((n) => { ouv[n] = Marches.ouvert(n); });
+  Object.entries(P).forEach(([n, p]) => { if (ouv[n]) pasPrix(p); }); // marché fermé : le prix ne bouge plus
+  const fermes = Object.keys(P).filter((n) => !ouv[n]).join(', ');
+  if (fermes !== fermesAvant) { if (fermesAvant !== null || fermes) log(fermes ? `Marché fermé (${fermes}) : prix figés, les bots attendent la réouverture` : 'Marchés ouverts : les bots reprennent le travail'); fermesAvant = fermes; }
   A.forEach((a) => {
+    if (!ouv[a.paire]) return; // le bot attend la réouverture de son marché
     if (a.opr) { if (a.etat === 'poste') oprTick(a); else if (a.phase === 'fini' && a.etat === 'repos') oprRepos(a); return; }
     if (a.etat === 'repos' && !pause && (a.attente -= 1) <= 0) {
       const libre = postes.filter((p) => !p.agent); if (!libre.length) { a.attente = 5; return; }
@@ -1144,7 +1170,9 @@ function dessinerBougies(g, W, H, nom, grand) {
   g.fillStyle = '#fff'; g.font = `700 ${46 * k}px Space Grotesk, sans-serif`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillText(nom, 28 * k, 58 * k);
   const wNom = g.measureText(nom).width;
   g.fillStyle = col; g.font = `700 ${40 * k}px JetBrains Mono, monospace`; g.fillText(`${p.px.toLocaleString('fr-FR', { minimumFractionDigits: p.dec, maximumFractionDigits: p.dec })}  ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`, 28 * k + wNom + 24 * k, 58 * k);
-  g.fillStyle = '#8e92a3'; g.font = `500 ${20 * k}px Space Grotesk, sans-serif`; g.fillText(grand ? 'CHANDELIERS 15 MIN · COURS SIMULÉ' : 'CHANDELIERS 15 MIN · COURS SIMULÉ · CLIQUE POUR AGRANDIR', 30 * k, 88 * k);
+  g.fillStyle = '#8e92a3'; g.font = `500 ${20 * k}px Space Grotesk, sans-serif`; const etatCours = !Marches.ouvert(nom) ? 'MARCHÉ FERMÉ · DERNIER COURS' : p.reel ? (ETF[nom] ? `COURS RÉEL ≈ VIA ${ETF[nom].s}` : 'COURS RÉEL') : 'COURS SIMULÉ';
+  if (!Marches.ouvert(nom)) g.fillStyle = '#ff9f1a';
+  g.fillText(`CHANDELIERS 15 MIN · ${etatCours}${grand ? '' : ' · CLIQUE POUR AGRANDIR'}`, 30 * k, 88 * k);
   if (!B.length) return;
   const opr = A.find((a) => a.opr && a.paire === nom && a.ref);
   const vals = B.flatMap((b) => [b.h, b.l]).concat(opr ? [opr.ref.haut, opr.ref.bas] : []);
