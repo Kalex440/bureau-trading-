@@ -1664,7 +1664,7 @@ async function jtCompleter() {
   l.sort((a, b) => (b.date + (b.heure || '')).localeCompare(a.date + (a.heure || ''))); jtEcrire(l); majBadgeAssistante();
   return { ok: true, ajouts, maj };
 }
-const aCompleter = (e) => e.pris == null || (e.pris && (!e.ressenti || e.resultatPerso == null && e.resultatRegles == null));
+const aCompleter = (e) => e.pris == null || (e.pris && e.resultatPerso == null && e.resultatRegles == null);
 function majBadgeAssistante() { const n = jtLire().filter(aCompleter).length, b = $('#assist-open'); if (b) b.textContent = n ? `☕ Mon assistante · ${n} à compléter` : '☕ Mon assistante'; }
 function statsJournal(l) {
   const pris = l.filter((e) => e.pris), r = (e) => (e.resultatPerso != null ? e.resultatPerso : e.resultatRegles);
@@ -1703,11 +1703,15 @@ function ouvrirAssistante(onglet = 'chat') {
   $('#assist-msg').textContent = n ? `Bonjour Kendji ! Il reste ${n} fiche(s) à compléter. Je remplis les niveaux et l’issue toute seule, il me manque juste ce que toi seul sais.` : 'Ton journal est à jour. Je mets à jour les résultats avec les vrais cours dès que tu cliques sur « Mettre à jour ».';
 }
 $('#assist-portrait').innerHTML = AVATAR_ASSIST;
-// --- Discussion avec l'assistante : tu lui envoies une capture d'écran de ton trade (MT5, TradingView…),
-// elle la lit avec Gemini (ta clé, gardée dans ce navigateur), remplit ta fiche de journal et te demande le reste.
-const CLE_GEMINI = 'assistante.gemini.v1';
+// --- Discussion avec l'assistante (comme le panda du site DCG) : tu lui envoies une capture d'écran de ton trade,
+// elle la lit grâce à ta fonction Supabase « assistante » (clés IA côté serveur, 10 demandes par jour),
+// remplit toute seule ta fiche de journal (chiffres, résultat en R, respect des règles, leçon) et répond à tes questions.
+// Elle utilise la connexion de ton site DCG (même adresse kalex440.github.io, donc même session).
+const SB = { url: 'https://bjzghvmhepwynskfbdtf.supabase.co', anon: 'sb_publishable_FkD2PHjBTmV_aRNbkzG5LQ_vD2Kw280' };
+const URL_DCG = 'https://kalex440.github.io/DCG-/';
+let sbClient = null;
 const chatFil = $('#ac-fil');
-let chatAttente = null; // ce que l'assistante attend : 'cle', 'lecon:<id>'
+let chatAttente = null; // ce que l'assistante attend : 'lecon:<id>'
 function chatDire(qui, html, boutons) {
   const p = document.createElement('div'); p.className = 'acm ' + qui; p.innerHTML = html;
   if (boutons) { const z = document.createElement('div'); z.className = 'acb'; boutons.forEach(([lab, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.onclick = () => { z.remove(); fn(lab); }; z.append(b); }); p.append(z); }
@@ -1722,13 +1726,32 @@ document.querySelectorAll('#assist .at button').forEach((b) => b.addEventListene
 function accueilChat() {
   if (chatFil.children.length) return;
   const n = jtLire().filter(aCompleter).length;
-  chatDire('a', `Bonjour Kendji ☕ Envoie-moi une <b>capture d’écran</b> de ton trade (MT5, TradingView, historique…) : je remplis ta fiche de journal à tous les niveaux.${n ? `<br>Il y a ${n} fiche(s) à compléter dans ton journal.` : ''}<br><small>Bouton 📷, glisser-déposer, ou Ctrl+V pour coller.</small>`);
-  if (!lireLS(CLE_GEMINI, '')) demanderCleGemini();
+  chatDire('a', `Bonjour Kendji ☕ Envoie-moi une <b>capture d’écran</b> de ton trade (MT5, TradingView, historique…) : je remplis toute seule ta fiche de journal, leçon comprise. Tu peux aussi me poser une question.${n ? `<br>Il y a ${n} fiche(s) à compléter dans ton journal.` : ''}<br><small>📷, glisser-déposer ou Ctrl+V · 10 demandes par jour.</small>`);
 }
-function demanderCleGemini() {
-  chatAttente = 'cle';
-  chatDire('a', 'Pour lire tes captures, j’utilise Gemini de Google (gratuit). Crée une clé sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, puis colle-la ici dans la zone de texte en bas. Elle reste dans ton navigateur, jamais sur GitHub.');
+async function clientSB() {
+  if (sbClient) return sbClient;
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  sbClient = createClient(SB.url, SB.anon); return sbClient;
 }
+const contexteJournal = () => jtLire().slice(0, 6).map((e) => `${e.date} ${e.actif} ${e.sens > 0 ? 'achat' : 'vente'}${e.heure ? ' ' + e.heure : ''}${e.entree != null ? ` · signal OPR entrée ${e.entree} stop ${e.stop} (prix ${e.etf ? 'ETF ' + e.etf : 'MT5'})` : ''}${e.feu ? ` · check-up ${e.feu} ${e.conformite} %` : ''}${e.resultatRegles != null ? ` · résultat selon règles ${e.resultatRegles} R` : ''}`).join('\n');
+// Appel de la fonction Supabase « assistante ». Renvoie { data } ou { erreur, html }.
+async function appelerAssistante(corps) {
+  let c; try { c = await clientSB(); } catch (e) { return { erreur: 'Je n’arrive pas à joindre le serveur. Vérifie ta connexion internet.' }; }
+  const session = (await c.auth.getSession()).data.session;
+  if (!session) return { erreur: `Pour que je puisse lire tes captures, connecte-toi sur <a href="${URL_DCG}" target="_blank" rel="noopener">ton site DCG</a> dans ce même navigateur (comme pour le panda), puis reviens ici.` };
+  try {
+    const { data, error } = await c.functions.invoke('assistante', { body: { ...corps, contexte: contexteJournal() } });
+    if (error) {
+      const st = error.context?.status; let d = {}; try { d = await error.context.clone().json(); } catch (e) { /* pas de JSON */ }
+      if (st === 404) return { erreur: 'Ma fonction n’est pas encore installée sur ton Supabase (fonction « assistante »).' };
+      if (st === 401) return { erreur: `Ta connexion a expiré : reconnecte-toi sur <a href="${URL_DCG}" target="_blank" rel="noopener">ton site DCG</a>, puis reviens.` };
+      if (st === 429 && d.restant === 0) return { erreur: 'Tu as utilisé tes 10 demandes du jour. Reviens demain ! Tu peux toujours remplir ton journal à la main.' };
+      return { erreur: `Je n’ai pas réussi (${esc(d.erreur || 'erreur ' + (st || 'inconnue'))}). Réessaie dans un instant.` };
+    }
+    return { data };
+  } catch (e) { return { erreur: 'Je n’ai pas réussi à joindre ma fonction. Réessaie dans un instant.' }; }
+}
+const restantTxt = (d) => (d && typeof d.restant === 'number' ? `<br><small>Il te reste ${d.restant} demande${d.restant > 1 ? 's' : ''} aujourd’hui.</small>` : '');
 const SYMBOLES = [[/US ?30|DJ ?30|WS ?30|DOW|YM/i, 'US30'], [/US ?100|NAS|USTEC|NDX|NQ/i, 'US100'], [/US ?500|SPX|SP ?500|ES\b/i, 'US500'], [/GER ?40|DE ?40|DAX/i, 'GER40'], [/XAU|GOLD/i, 'XAUUSD']];
 const normActif = (s) => { if (!s) return null; for (const [re, n] of SYMBOLES) if (re.test(s)) return n; return String(s).replace(/[^A-Za-z0-9]/g, '').toUpperCase().replace(/^(EURUSD|USDCAD|USDJPY|GBPUSD|BTCUSD|ETHUSD).*/, '$1'); };
 const num = (x) => (x == null || x === '' ? null : Number(String(x).replace(/\s/g, '').replace(',', '.'))) ;
@@ -1739,26 +1762,8 @@ async function reduireImage(fichier) {
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', .88);
 }
-const CONSIGNE = `Tu es l'assistante d'un trader francophone. Analyse cette capture d'écran (MetaTrader 5, TradingView, application de courtier, historique de trades…).
-Extrais UNIQUEMENT ce qui est visible, n'invente rien. Réponds en JSON strict :
-{"estTrade": true|false, "plateforme": "MT5"|"TradingView"|"autre"|null,
- "trades": [{"actif": "symbole tel qu'affiché", "sens": "achat"|"vente"|null, "lots": nombre|null, "entree": nombre|null, "stop": nombre|null, "tp": nombre|null,
-   "sortie": nombre|null, "pnl": nombre|null, "devise": "USD"|"EUR"|null, "ouverture": "AAAA-MM-JJ HH:MM"|null, "fermeture": "AAAA-MM-JJ HH:MM"|null, "statut": "ouvert"|"ferme"|null}],
- "observations": "1 ou 2 phrases neutres et factuelles sur ce qu'on voit (contexte du graphique, gestion du trade), sans conseil"}
-Nombres avec un point décimal, sans séparateur de milliers. buy = achat, sell = vente. Si la capture n'est pas un trade, estTrade=false et trades=[].`;
-async function lireCapture(dataUrl) {
-  const k = lireLS(CLE_GEMINI, ''), [entete, b64] = dataUrl.split(','), mime = entete.match(/data:(.*?);/)[1];
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(k)}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: CONSIGNE }, { inline_data: { mime_type: mime, data: b64 } }] }], generationConfig: { responseMimeType: 'application/json', temperature: .1 } }),
-  });
-  const j = await r.json();
-  if (!r.ok) { const m = j?.error?.message || `erreur ${r.status}`; throw new Error(r.status === 429 ? 'limite gratuite de Gemini atteinte, réessaie dans une minute' : /API key/i.test(m) ? 'clé Gemini refusée' : m); }
-  const texte = j?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-  return JSON.parse(texte.replace(/^```(json)?|```$/g, '').trim());
-}
 // Remplit (ou crée) la fiche du journal à partir d'un trade lu sur la capture
-function remplirDepuisCapture(t, obs) {
+function remplirDepuisCapture(t, obs, extra = {}) {
   const l = jtLire(), actif = normActif(t.actif) || 'Actif inconnu', sens = t.sens === 'vente' ? -1 : t.sens === 'achat' ? 1 : 0;
   const date = (t.ouverture || t.fermeture || '').slice(0, 10) || window.BTMoteur.heureLocale(Math.floor(Date.now() / 1000)).date;
   let e = l.find((x) => x.date === date && x.actif === actif && (!sens || x.sens === sens));
@@ -1768,6 +1773,8 @@ function remplirDepuisCapture(t, obs) {
   e.reel = { ...(e.reel || {}), ...Object.fromEntries(Object.entries(reel).filter(([, v]) => v != null && v !== '')) };
   e.pris = true; if (!e.heure && t.ouverture) e.heure = t.ouverture.slice(11, 16).replace(':', 'h');
   if (obs) e.observations = obs;
+  if (extra.lecon && !e.lecon) e.lecon = extra.lecon;
+  if (extra.respectRegles) e.respectRegles = extra.respectRegles;
   const R = e.reel;
   if (R.entree != null && R.stop != null && R.sortie != null && R.entree !== R.stop) e.resultatPerso = Math.round(((R.sortie - R.entree) * e.sens / Math.abs(R.entree - R.stop)) * 100) / 100;
   // comparaison avec le signal de tes règles, quand l'assistante l'a
@@ -1788,30 +1795,32 @@ function resumeFiche(e, nouveau) {
   if (R.pnl != null || e.resultatPerso != null) lignes.push(`Résultat : <b>${e.resultatPerso != null ? rFmt(e.resultatPerso) : ''}${R.pnl != null ? ` (${R.pnl >= 0 ? '+' : ''}${d(R.pnl)} ${esc(R.devise || '$')})` : ''}</b>${R.statut === 'ouvert' ? ' · trade encore ouvert' : ''}`);
   if (e.feu) lignes.push(`Check-up du CEO : ${esc(e.feu)} (${e.conformite} %)`);
   if (e.comparaison) lignes.push(`Par rapport à tes règles : ${esc(e.comparaison)}`);
+  if (e.respectRegles) lignes.push(`📏 ${esc(e.respectRegles)}`);
   if (e.observations) lignes.push(`👀 ${esc(e.observations)}`);
+  if (e.lecon) lignes.push(`📝 Leçon notée : « ${esc(e.lecon)} »`);
   return lignes.join('<br>');
 }
 function demanderManquant(e) {
-  const fin = () => { const x = jtLire().find((y) => y.id === e.id); chatDire('a', aCompleter(x) ? 'C’est noté. Il manque encore le résultat : envoie une capture une fois le trade fermé.' : 'Fiche complète ✅ Tu la retrouves dans l’onglet Journal.'); if (!$('#assist-journal').hidden) rendreAssistante(); };
-  const lecon = () => { chatAttente = 'lecon:' + e.id; chatDire('a', 'Une leçon à retenir de ce trade ? Écris-la en bas (ou passe).', [['Passer', () => { chatAttente = null; fin(); }]]); };
-  if (!e.ressenti) chatDire('a', 'Comment tu te sentais pendant ce trade ?', RESSENTIS.map((r) => [r, (lab) => { chatDire('m', esc(lab)); jtModifier(e.id, (x) => { x.ressenti = lab; }); e.ressenti = lab; e.lecon ? fin() : lecon(); }]));
-  else if (!e.lecon) lecon(); else fin();
+  const fin = () => { const x = jtLire().find((y) => y.id === e.id); chatDire('a', x && x.resultatPerso == null && x.resultatRegles == null ? 'Fiche remplie ✅ Le résultat arrivera dès que tu m’envoies la capture du trade fermé.' : 'Fiche complète ✅ Tu la retrouves dans l’onglet Journal.'); if (!$('#assist-journal').hidden) rendreAssistante(); };
+  if (e.ressenti) return fin();
+  chatDire('a', 'Facultatif : comment tu te sentais pendant ce trade ?', [...RESSENTIS.map((r) => [r, (lab) => { chatDire('m', esc(lab)); jtModifier(e.id, (x) => { x.ressenti = lab; }); fin(); }]), ['Passer', () => fin()]]);
 }
 async function traiterImage(fichier) {
   if (!fichier || !/^image\//.test(fichier.type)) return chatDire('a', 'Envoie-moi une image (capture d’écran PNG ou JPG).');
-  if (!lireLS(CLE_GEMINI, '')) return demanderCleGemini();
   let dataUrl; try { dataUrl = await reduireImage(fichier); } catch (err) { return chatDire('a', 'Je n’arrive pas à ouvrir cette image.'); }
   chatDire('m', `<img src="${dataUrl}" alt="Capture envoyée">`);
-  const att = chatDire('a', 'Je lis ta capture… 🔍');
-  let res; try { res = await lireCapture(dataUrl); } catch (err) { att.innerHTML = `Je n’ai pas pu lire la capture : ${esc(err.message)}.`; if (/clé/.test(err.message)) demanderCleGemini(); return; }
+  const att = chatDire('a', 'Je lis ta capture et je remplis ton journal… 🔍');
+  const { data: res, erreur } = await appelerAssistante({ mode: 'capture', image: dataUrl });
+  if (erreur) { att.innerHTML = erreur; return; }
   att.remove();
   const trades = (res.trades || []).filter((t) => t && (t.actif || t.entree != null));
-  if (!res.estTrade || !trades.length) return chatDire('a', `Je ne vois pas de trade sur cette capture.${res.observations ? ` (${esc(res.observations)})` : ''} Envoie l’onglet « Trade » ou « Historique » de MT5, ou le graphique avec ta position.`);
-  const faits = trades.slice(0, 10).map((t) => remplirDepuisCapture(t, trades.length === 1 ? res.observations : null));
-  faits.forEach(({ e, nouveau }) => chatDire('a', resumeFiche(e, nouveau)));
-  if (trades.length > 1) chatDire('a', `${trades.length} trades lus et rangés dans ton journal. Je te pose les questions pour le premier, complète les autres dans l’onglet Journal.`);
+  if (!res.estTrade || !trades.length) return chatDire('a', `Je ne vois pas de trade sur cette capture.${res.observations ? ` (${esc(res.observations)})` : ''} Envoie l’onglet « Trade » ou « Historique » de MT5, ou le graphique avec ta position.${restantTxt(res)}`);
+  const seul = trades.length === 1;
+  const faits = trades.slice(0, 10).map((t) => remplirDepuisCapture(t, seul ? res.observations : null, seul ? { lecon: res.lecon, respectRegles: res.respectRegles } : {}));
+  faits.forEach(({ e, nouveau }, k) => chatDire('a', resumeFiche(e, nouveau) + (k === faits.length - 1 ? restantTxt(res) : '')));
+  if (!seul) chatDire('a', `${trades.length} trades lus et rangés dans ton journal.`);
   log(`Assistante : ${trades.length} trade(s) lu(s) sur ta capture et ajouté(s) au journal`, 'up');
-  demanderManquant(faits[0].e);
+  if (seul) demanderManquant(faits[0].e); else if (!$('#assist-journal').hidden) rendreAssistante();
 }
 $('#ac-fichier').addEventListener('change', (ev) => { const f = ev.target.files[0]; ev.target.value = ''; traiterImage(f); });
 $('#ac-photo').addEventListener('click', () => $('#ac-fichier').click());
@@ -1820,20 +1829,16 @@ document.addEventListener('paste', (ev) => {
   if (it) { ev.preventDefault(); ongletAssistante('chat'); traiterImage(it.getAsFile()); }
 });
 ['dragover', 'drop'].forEach((t) => $('#assist').addEventListener(t, (ev) => { ev.preventDefault(); if (t === 'drop') { ongletAssistante('chat'); traiterImage(ev.dataTransfer.files[0]); } }));
-$('#ac-form').addEventListener('submit', (ev) => {
+$('#ac-form').addEventListener('submit', async (ev) => {
   ev.preventDefault(); const i = $('#ac-texte'), v = i.value.trim(); if (!v) return; i.value = ''; chatFil.querySelectorAll('.acb').forEach((z) => z.remove());
-  if (chatAttente === 'cle') {
-    chatDire('m', '•••• clé collée ••••');
-    if (!/^AIza[\w-]{20,}$/.test(v)) return chatDire('a', 'Ça ne ressemble pas à une clé Gemini (elle commence par « AIza »). Réessaie.');
-    try { localStorage.setItem(CLE_GEMINI, JSON.stringify(v)); } catch (e) { /* ignore */ }
-    chatAttente = null; return chatDire('a', 'Clé enregistrée ✅ Envoie-moi ta capture d’écran.');
-  }
   chatDire('m', esc(v));
-  if (chatAttente && chatAttente.startsWith('lecon:')) { const id = chatAttente.slice(6); chatAttente = null; jtModifier(id, (x) => { x.lecon = v; }); const x = jtLire().find((y) => y.id === id); chatDire('a', aCompleter(x) ? 'Leçon notée 📝 Il manque encore le résultat : envoie une capture une fois le trade fermé.' : 'Leçon notée 📝 Fiche complète ✅'); return; }
-  if (/caf[ée]/i.test(v)) { voirAssistante(); servirCafe(); return chatDire('a', 'Tout de suite ☕'); }
-  if (/cl[ée]/i.test(v)) return demanderCleGemini();
-  if (/journal|fiche/i.test(v)) { ongletAssistante('journal'); return; }
-  chatDire('a', 'Envoie-moi une capture d’écran de ton trade avec 📷 (ou Ctrl+V) : je m’occupe de tout remplir. Tu peux aussi me demander un café ☕ ou ton journal.');
+  if (chatAttente && chatAttente.startsWith('lecon:')) { const id = chatAttente.slice(6); chatAttente = null; jtModifier(id, (x) => { x.lecon = v; }); return chatDire('a', 'Leçon notée 📝'); }
+  if (/^(un |encore un )?caf[ée]/i.test(v)) { voirAssistante(); servirCafe(); return chatDire('a', 'Tout de suite ☕'); }
+  if (/^(mon |le )?journal$/i.test(v)) { ongletAssistante('journal'); return; }
+  const att = chatDire('a', 'Je réfléchis…');
+  const { data, erreur } = await appelerAssistante({ mode: 'question', question: v });
+  att.innerHTML = erreur || `${esc(data.texte || 'Je n’ai pas su répondre, reformule ta question.').replace(/\n/g, '<br>')}${restantTxt(data)}`;
+  chatFil.scrollTop = chatFil.scrollHeight;
 });
 
 $('#assist-open').addEventListener('click', () => ouvrirAssistante());

@@ -59,7 +59,7 @@ Tests : `node --test tests/alertes.test.js`
 
 Bouton « ☕ Mon assistante » (ou clic sur l'assistante dans le bureau) : une discussion s'ouvre.
 
-- Envoie une capture d'écran de ton trade (bouton 📷, glisser-déposer ou Ctrl+V) : l'assistante la lit avec Gemini (clé gratuite à créer sur aistudio.google.com/apikey, collée une fois dans la discussion, gardée seulement dans le navigateur), remplit la fiche du journal (lots, entrée, stop, TP, sortie, P&L, résultat en R, comparaison avec le stop de tes règles, observations), puis te demande ton ressenti et ta leçon.
+- Envoie une capture d'écran de ton trade (bouton 📷, glisser-déposer ou Ctrl+V), ou pose une question : comme le panda du site DCG, l'assistante passe par la fonction Supabase `assistante` (`supabase/functions/assistante/index.ts`, clés IA dans les secrets du projet, 10 demandes par jour, compteur créé par `supabase/assistante.sql`). Elle utilise la connexion du site DCG (même adresse, même session). Elle remplit seule la fiche : lots, entrée, stop, TP, sortie, P&L, résultat en R, respect de la méthode OPR, observations et leçon ; le ressenti reste facultatif.
 
 - À chaque connexion (une fois par visite), l'assistante part du coin café et pose une tasse sur « Ton bureau », avec un message d'accueil.
 - Journal de trading tenu à jour (dans le navigateur, clé `journal.trading.v1`) : une fiche est créée à chaque check-up d'entrée avec le CEO (feu, % de conformité, niveaux), et les signaux OPR des 5 dernières séances sur US30 et US100 sont ajoutés et complétés avec leur issue selon les règles (vrais cours Twelve Data).
