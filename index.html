@@ -91,6 +91,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
   <div class="etat" id="source" aria-live="polite"></div>
   <button id="ceo-open" type="button">★ Parler au CEO</button>
   <button id="assist-open" type="button">☕ Ronda</button>
+  <button id="classement-open" type="button" style="margin-top:10px;display:inline-flex;align-items:center;gap:6px;background:#1d1f27;color:var(--ink);border:1px solid var(--neon);border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-weight:700;cursor:pointer">🏆 Classement des bots</button>
   <button id="vueImmeuble" type="button" aria-pressed="false" style="display:block;margin-top:8px;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:40px">🏢 Voir tout l’immeuble</button>
 </section>
 
@@ -146,7 +147,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
     <ul id="log" aria-live="polite"></ul>
   </section>
 </aside>
-<p class="note">Bots, trades et résultats simulés, argent fictif · cours réels quand la source est branchée (voir « Cours » à gauche) · pas un conseil financier · touche un agent pour son rapport, le CEO pour lui parler, la citation pour la lire · glisser pour tourner, molette pour zoomer</p>
+<p class="note">Bots : vraies règles sur vrais cours dès que les données sont chargées (sinon simulés), argent fictif · cours réels quand la source est branchée (voir « Cours » à gauche) · pas un conseil financier · touche un agent pour son rapport, le CEO pour lui parler, la citation pour la lire · glisser pour tourner, molette pour zoomer</p>
 
 <style>
 #rapport{position:fixed;inset:0;z-index:20;background:rgba(5,6,10,.6);display:grid;place-items:center;padding:16px}
@@ -825,7 +826,7 @@ function rapportOPR(a) {
     ${hist ? `<div class="rp-tab"><table><thead><tr><th>Séance</th><th>Ce qui s'est passé</th><th>Résultat</th></tr></thead><tbody>${hist}</tbody></table></div>` : '<p>Première séance en cours.</p>'}
     <p class="rp-note">Séances accélérées : une bougie de 15 minutes dure environ 4 secondes ici, sur des cours simulés. Le bot teste ta logique, pas le vrai marché. Ce n'est pas un conseil financier.</p>
   </div>`;
-  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html;
+  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html; blocVrai(a, dlg);
   dlg.querySelector('.rp-x').onclick = () => fermerRapport();
   dlg.hidden = false; dlg.querySelector('.rp-doc').scrollTop = 0; dlg.querySelector('.rp-x').focus();
 }
@@ -861,7 +862,7 @@ function lancerEtage(i) {
   clos = 0; courbe = [0]; journal = []; fermesAvant = null;
   A = E.setups.map((setup, k) => {
     const g = bonhomme(COULEURS[k % COULEURS.length]);
-    const paire = E.paires[k % E.paires.length][0]; g.add(badge(paire));
+    const regle = window.BotsRegles && BotsRegles.BOTS[`${i}:${setup}`], paire = regle && P[regle.actif] ? regle.actif : E.paires[k % E.paires.length][0]; g.add(badge(paire));
     const spot = ZEN[k % ZEN.length];
     g.position.set(spot.x, 0, spot.z); g.rotation.y = Math.random() * 6;
     return { g, setup, paire, etat: 'repos', spot, poste: null, pos: null, pnl: 0, trades: [], attente: 2 + Math.random() * 12 };
@@ -953,6 +954,9 @@ function majSource() {
   const fermes = Object.keys(P).filter((n) => !Marches.ouvert(n));
   if (fermes.length) t = `<b style="color:var(--down)">MARCHÉ FERMÉ</b> : ${fermes.map(esc).join(', ')} · prix figés et bots au repos jusqu'à la réouverture · ` + t;
   if (reelErr) t += ` · <span style="color:var(--down)">${esc(reelErr)}</span>`;
+  const nbReels = A.filter((a) => resultatVrai(a)).length;
+  t += nbReels ? ` · BOTS · <b style="color:var(--up)">${nbReels} sur ${A.length} suivent leur vraie règle</b> (vrais cours)` : VRAIS.enCours ? ' · BOTS · chargement des vrais cours…' : ' · BOTS · <b>simulés</b>';
+  if (VRAIS.erreur) t += ` <span style="color:var(--down)">(${esc(VRAIS.erreur)})</span>`;
   el.innerHTML = t;
 }
 function demarrerReel() {
@@ -1051,7 +1055,9 @@ function tickSim() {
   Object.entries(P).forEach(([n, p]) => { if (ouv[n]) pasPrix(p); }); // marché fermé : le prix ne bouge plus
   const fermes = Object.keys(P).filter((n) => !ouv[n]).join(', ');
   if (fermes !== fermesAvant) { if (fermesAvant !== null || fermes) log(fermes ? `Marché fermé (${fermes}) : prix figés, les bots attendent la réouverture` : 'Marchés ouverts : les bots reprennent le travail'); fermesAvant = fermes; }
+  let reels = 0;
   A.forEach((a) => {
+    const vr = resultatVrai(a); if (vr) { reels++; if (a.opr) synchroOPR(a, vr); else synchroBot(a, vr); return; } // vraie règle sur vrais cours
     if (!ouv[a.paire]) return; // le bot attend la réouverture de son marché
     if (a.opr) { if (a.etat === 'poste') oprTick(a); else if (a.phase === 'fini' && a.etat === 'repos') oprRepos(a); return; }
     if (a.etat === 'repos' && !pause && (a.attente -= 1) <= 0) {
@@ -1068,9 +1074,11 @@ function tickSim() {
       }
     }
   });
+  if (reels) clos = closAujourdhui();
   majListe();
 }
 function asseoir(a) {
+  if (a.pos && a.pos.reel) { a.etat = 'poste'; a.poste.s.material.opacity = 1; return; } // vrai bot : il garde la position de sa règle
   const p = P[a.paire]; a.etat = 'poste';
   a.pos = { sens: Math.random() < .5 ? 1 : -1, entree: p.px, lots: [.5, 1, 1, 2][Math.floor(Math.random() * 4)] * (p.val > 1000 ? .5 : 1), tp: p.vol * (14 + Math.random() * 10), sl: p.vol * (9 + Math.random() * 6) };
   a.poste.s.material.opacity = 1;
@@ -1347,7 +1355,7 @@ function ouvrirRapport(a) {
     ${derniers ? `<div class="rp-tab"><table><thead><tr><th>Heure</th><th>Sens</th><th>Entrée → sortie</th><th>Sortie</th><th>Résultat</th></tr></thead><tbody>${derniers}</tbody></table></div>` : '<p>Aucun trade clôturé pour l’instant.</p>'}
     <p class="rp-note">Rapport généré par la simulation : cours, trades et résultats fictifs, argent fictif. Ce n'est pas un conseil financier.</p>
   </div>`;
-  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html;
+  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html; blocVrai(a, dlg);
   dlg.querySelector('.rp-x').onclick = () => fermerRapport();
   dlg.hidden = false; dlg.querySelector('.rp-doc').scrollTop = 0; dlg.querySelector('.rp-x').focus();
 }
@@ -2072,6 +2080,157 @@ setInterval(() => {
   if (!r.enCours) return; let deja = false; try { deja = localStorage.getItem(cle) === '1'; localStorage.setItem(cle, '1'); } catch (e) {}
   if (deja) return; log('🔔 Vendredi 20h00 : tous les bots montent sur le Pont'); if (!pontActif) $('#pontToast').hidden = false;
 }, 20000);
+// --- Les vrais bots : chaque bot applique sa règle écrite (bots/strategies.js) à de vraies bougies de 15 min.
+// Forex, or et indices (via les ETF DIA, QQQ, EWG) : Twelve Data, avec la clé de la salle d'analyse ; crypto : Binance.
+// Les bougies sont gardées dans le navigateur et complétées toutes les 15 min. 1 R = 100 $ fictifs (1 % d'un compte de 10 000 $).
+const R_DOLLARS = 100;
+const SRC_BOTS = { EURUSD: { td: 'EUR/USD' }, USDCAD: { td: 'USD/CAD' }, USDJPY: { td: 'USD/JPY' }, GBPUSD: { td: 'GBP/USD' }, XAUUSD: { td: 'XAU/USD' }, US30: { td: 'DIA' }, US100: { td: 'QQQ' }, GER40: { td: 'EWG' },
+  BTCUSD: { bn: 'BTCUSDT' }, ETHUSD: { bn: 'ETHUSDT' }, SOLUSD: { bn: 'SOLUSDT' }, XRPUSD: { bn: 'XRPUSDT' } };
+const VRAIS = { series: {}, res: null, maj: 0, oprJour: {}, enCours: false, erreur: '' };
+const CLE_BOUGIES = 'bots.bougies.v1', attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+const facteurAffichage = (n) => (ETF[n] ? facteur(n) : 1);
+function lireBougies() { try { return JSON.parse(localStorage.getItem(CLE_BOUGIES)) || {}; } catch (e) { return {}; } }
+function ecrireBougies() { try { localStorage.setItem(CLE_BOUGIES, JSON.stringify(VRAIS.series)); } catch (e) { /* stockage plein : on garde en mémoire */ } }
+function fusionBougies(a, b) { const m = new Map((a || []).map((x) => [x[0], x])); (b || []).forEach((x) => m.set(x[0], x)); const l = [...m.values()].sort((x, y) => x[0] - y[0]); const lim = Date.now() / 1000 - 120 * 864e2; return l.filter((x) => x[0] >= lim).slice(-3200); }
+const closes = (l) => l.filter((b) => b[0] + 900 <= Date.now() / 1000); // seulement les bougies terminées
+async function bougiesBinance(n, depuisMs) {
+  let t = depuisMs, tout = [];
+  for (let k = 0; k < 5 && t < Date.now(); k++) {
+    const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${SRC_BOTS[n].bn}&interval=15m&startTime=${Math.floor(t)}&limit=1000`);
+    if (!r.ok) throw new Error('Binance ' + r.status); const j = await r.json(); if (!j.length) break;
+    tout = tout.concat(j.map((x) => [x[0] / 1000, +x[1], +x[2], +x[3], +x[4]])); t = j[j.length - 1][0] + 900000; if (j.length < 1000) break;
+  }
+  return closes(tout);
+}
+async function bougiesTD(liste, taille) { // 3 actifs par demande, espacées d'une minute : on reste sous les 8 crédits par minute
+  const out = {};
+  for (let k = 0; k < liste.length; k += 3) {
+    if (k || VRAIS.attenteTD) await attendre(65000); VRAIS.attenteTD = true;
+    const lot = liste.slice(k, k + 3);
+    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(lot.map((n) => SRC_BOTS[n].td).join(','))}&interval=15min&outputsize=${taille}&timezone=UTC&apikey=${encodeURIComponent(cleTD())}`;
+    let j = await (await fetch(url)).json();
+    if (j.code === 429 || /minute/i.test(j.message || '')) { await attendre(65000); j = await (await fetch(url)).json(); }
+    if (j.status === 'error' || j.code) throw new Error(j.message || 'erreur Twelve Data');
+    lot.forEach((n) => { try { out[n] = closes(ANMoteur.lireTwelveData(lot.length === 1 ? j : j[SRC_BOTS[n].td])); } catch (e) { /* actif sans données */ } });
+  }
+  return out;
+}
+function recalculerVrais() {
+  if (!window.BotsRegles) return;
+  VRAIS.res = BotsRegles.lancerTous(VRAIS.series); VRAIS.maj = Date.now();
+  const auj = BTMoteur.heureLocale(Date.now() / 1000).date;
+  ['US30', 'US100'].forEach((n) => { const b = VRAIS.series[n]; VRAIS.oprJour[n] = b && b.length ? { r: ANMoteur.opr(b, auj), bars: b } : null; });
+  // si le cours d'un actif de l'étage n'est pas encore réel, on le cale sur la dernière bougie
+  Object.keys(P).forEach((n) => { const b = VRAIS.series[n]; if (b && b.length && !P[n].reel) appliquerReel(n, b[b.length - 1][4] * facteurAffichage(n)); });
+  majSource();
+}
+async function chargerVrais() {
+  if (VRAIS.enCours || !window.BotsRegles) return; VRAIS.enCours = true; VRAIS.erreur = '';
+  try {
+    if (!Object.keys(VRAIS.series).length) { VRAIS.series = lireBougies(); if (Object.keys(VRAIS.series).length) recalculerVrais(); }
+    const maintenant = Date.now() / 1000;
+    // crypto (Binance, sans clé) : 30 jours, puis seulement les nouvelles bougies
+    for (const n of ['BTCUSD', 'ETHUSD', 'SOLUSD', 'XRPUSD']) {
+      try { const b = VRAIS.series[n], depuis = b && b.length ? b[b.length - 1][0] * 1000 + 900000 : Date.now() - 30 * 864e5; if (Date.now() - depuis > 900000) VRAIS.series[n] = fusionBougies(b, await bougiesBinance(n, depuis)); }
+      catch (e) { VRAIS.erreur = 'Binance injoignable'; }
+    }
+    recalculerVrais();
+    // forex, or, indices (Twelve Data, avec la clé de la salle d'analyse)
+    if (cleTD()) {
+      const tds = Object.keys(SRC_BOTS).filter((n) => SRC_BOTS[n].td), complet = [], suite = [];
+      tds.forEach((n) => { const b = VRAIS.series[n]; if (!b || b.length < 100) { complet.push(n); return; }
+        const manque = Math.ceil((maintenant - b[b.length - 1][0]) / 900); const ouvert = ETF[n] ? Marches.nyseOuvert() : Marches.ouvert(n);
+        if (manque > 2900) complet.push(n); else if (manque > 2 && (ouvert || manque > 4 * 96)) suite.push(n); });
+      if (complet.length) { const r = await bougiesTD(complet, 3000); Object.entries(r).forEach(([n, b]) => { VRAIS.series[n] = fusionBougies(VRAIS.series[n], b); }); recalculerVrais(); }
+      if (suite.length) { const r = await bougiesTD(suite, 60); Object.entries(r).forEach(([n, b]) => { VRAIS.series[n] = fusionBougies(VRAIS.series[n], b); }); recalculerVrais(); }
+    }
+    ecrireBougies();
+    log(`Vrais bots : règles recalculées sur ${Object.keys(VRAIS.series).length} actifs (vrais cours)`);
+  } catch (e) { VRAIS.erreur = /fetch|network/i.test(e.message) ? 'connexion impossible' : e.message; }
+  VRAIS.enCours = false; majSource();
+}
+setTimeout(chargerVrais, 3000);
+setInterval(() => { if (!document.hidden) chargerVrais(); }, 15 * 60 * 1000);
+
+const cleBot = (a) => `${S.etage}:${a.opr ? a.setup.replace('Bot ', '') : a.setup}`;
+function resultatVrai(a) { const r = VRAIS.res && VRAIS.res[cleBot(a)]; return r && r.strat.actif === a.paire ? r : null; }
+const dateHeureR = (t) => { const l = BTMoteur.heureLocale(t); return `${l.date.slice(8, 10)}/${l.date.slice(5, 7)} ${BTMoteur.texteHeure(l.min)}`; };
+function tradesAffiches(a, vr) {
+  const f = facteurAffichage(a.paire);
+  return vr.trades.map((t) => ({ h: dateHeureR(t.tE), hS: dateHeureR(t.tS), tS: t.tS, sens: t.sens, entree: t.entree * f, sortie: t.sortie * f, pnl: t.r * R_DOLLARS, r: t.r, raison: t.raison, seance: BTMoteur.heureLocale(t.tE).date }));
+}
+function placerAuPoste(a) {
+  if (a.etat !== 'repos') return; const libre = postes.filter((q) => !q.agent); if (!libre.length) return;
+  a.poste = libre[Math.floor(Math.random() * libre.length)]; a.poste.agent = a; a.etat = 'aller';
+}
+function synchroBot(a, vr) {
+  a.trades = tradesAffiches(a, vr); a.reel = true;
+  const o = vr.ouvert, p = P[a.paire], f = facteurAffichage(a.paire);
+  if (o) {
+    if (!a.pos || a.pos.id !== o.tE) {
+      a.pos = { id: o.tE, reel: true, sens: o.sens, entree: o.entree * f, stop: o.stop * f, cible: o.cible === null ? null : o.cible * f, risque: o.risque * f, lots: R_DOLLARS / (o.risque * f * p.val), tp: 1e12, sl: 1e12, depuis: dateHeureR(o.tE) };
+      if (a.etat === 'repos') { placerAuPoste(a); log(`${a.setup} · position réelle selon sa règle : ${o.sens > 0 ? 'achat' : 'vente'} ${a.paire} depuis ${dateHeureR(o.tE)}`); }
+    }
+    if (a.etat === 'repos') placerAuPoste(a);
+  } else if (a.pos) {
+    a.pos = null; const d = vr.trades[vr.trades.length - 1];
+    if (a.etat === 'poste' || a.etat === 'aller') a.etat = 'retour';
+    if (d) log(`${a.setup} · ${a.paire} clôturé (${d.raison}) ${d.r >= 0 ? '+' : '−'}${Math.abs(d.r).toFixed(2).replace('.', ',')} R`, d.r >= 0 ? 'up' : 'down');
+  }
+}
+function synchroOPR(a, vr) {
+  a.trades = tradesAffiches(a, vr); a.reel = true;
+  const J = VRAIS.oprJour[a.paire], f = facteurAffichage(a.paire); if (!J) return;
+  const r = J.r, b = J.bars, k = (v) => v * f;
+  if (a.etat === 'repos' || a.etat === 'retour') a.etat = 'aller';
+  a.bougies = r.iRef !== undefined ? b.slice(r.iRef).map((x) => ({ o: k(x[1]), h: k(x[2]), l: k(x[3]), c: k(x[4]) })) : []; a.cur = null;
+  a.ref = r.rect ? { haut: k(r.rect.haut), bas: k(r.rect.bas) } : null; a.dir = r.cassure ? r.cassure.sens : 0; a.note = r.texte;
+  const s = r.signal;
+  a.niv = s ? { e: k(s.entree), stop: k(s.stop), stop0: k(s.stop), tp1: k(s.tp1), tp2: k(s.tp2), R: k(s.risque) } : null;
+  a.tp1 = !!(s && s.suite.some((e) => /TP1/.test(e.type)));
+  a.phase = r.phase === 'attente' ? 'ref' : r.phase === 'signal' ? (s.termine ? 'fini' : 'position') : r.phase === 'rien' ? 'fini' : r.phase;
+  if (s && !s.termine) { if (!a.pos || a.pos.id !== s.i) a.pos = { id: s.i, reel: true, sens: s.sens, entree: k(s.entree), lots: R_DOLLARS / (k(s.risque) * P[a.paire].val), tp: 1e12, sl: 1e12 }; }
+  else a.pos = null;
+}
+function closAujourdhui() {
+  const auj = BTMoteur.heureLocale(Date.now() / 1000).date; let t = 0;
+  A.forEach((a) => { if (a.reel) (a.trades || []).forEach((x) => { if (x.tS && BTMoteur.heureLocale(x.tS).date === auj) t += x.pnl; }); });
+  return t;
+}
+const pctFr = (x) => (x === null || x === undefined ? '—' : Math.round(x * 100) + ' %'), rFr2 = (x) => (x === null || x === undefined ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2).replace('.', ',')} R`);
+function sourceDe(n) { return SRC_BOTS[n].bn ? 'Binance' : ETF[n] ? `Twelve Data, via l’ETF ${ETF[n].s}` : 'Twelve Data'; }
+function blocVrai(a, dlg) {
+  const vr = resultatVrai(a), corps = dlg.querySelector('.rp-body'); if (!corps) return;
+  if (!vr) { const st = window.BotsRegles && BotsRegles.BOTS[cleBot(a)]; if (st) corps.insertAdjacentHTML('afterbegin', `<div class="rp-alerte"><h3>📊 Sa règle</h3><p>${esc(st.regle)}</p><p class="rp-note">${SRC_BOTS[st.actif] && SRC_BOTS[st.actif].td && !cleTD() ? 'Mets ta clé Twelve Data dans la salle d’analyse : ce bot appliquera alors sa règle aux vrais cours. En attendant, ses trades ci-dessous sont simulés.' : 'Chargement des vrais cours en cours…'}</p></div>`); return; }
+  const st = vr.stats, d = P[a.paire].dec, f = facteurAffichage(a.paire), o = vr.ouvert;
+  const du = BTMoteur.heureLocale(vr.debut).date.split('-').reverse().join('/'), au = BTMoteur.heureLocale(vr.fin).date.split('-').reverse().join('/');
+  const tuiles = [['TRADES', st.n, `du ${du} au ${au}`], ['RÉUSSITE', pctFr(st.reussite), `${st.gagnants} gagnants · ${st.perdants} perdants`], ['TOTAL', rFr2(st.totalR), fmt(st.totalR * R_DOLLARS) + ' fictifs'],
+    ['FACTEUR DE PROFIT', st.facteurProfit === null ? '—' : st.facteurProfit.toFixed(2).replace('.', ','), 'gains ÷ pertes'], ['PIRE BAISSE', rFr2(-st.drawdownR), `pire série : ${st.pireSerie} perte(s)`]]
+    .map(([k, v, s]) => `<div class="rp-t"><small>${k}</small><b class="${k === 'TOTAL' ? (st.totalR >= 0 ? 'rp-up' : 'rp-down') : ''}">${v}</b><span>${s}</span></div>`).join('');
+  const lignes = vr.trades.slice(-8).reverse().map((t) => `<tr><td class="rp-m">${dateHeureR(t.tE)}</td><td>${t.sens > 0 ? 'Achat' : 'Vente'}</td><td class="rp-m">${prix(t.entree * f, d)} → ${prix(t.sortie * f, d)}</td><td>${esc(t.raison)}</td><td class="rp-m ${t.r >= 0 ? 'rp-up' : 'rp-down'}">${rFr2(t.r)}</td></tr>`).join('');
+  corps.insertAdjacentHTML('afterbegin', `<div class="rp-alerte" style="border-left-color:#3ddc84">
+    <h3>📊 Sa vraie règle, appliquée aux vrais cours${vr.strat.provisoire ? ' · règle provisoire' : ''}</h3>
+    <p><b>Règle :</b> ${esc(vr.strat.regle)}</p>
+    ${o ? `<p><b>Position en cours :</b> ${o.sens > 0 ? 'achat' : 'vente'} depuis ${dateHeureR(o.tE)} à ${prix(o.entree * f, d)}, stop ${prix(o.stop * f, d)}${o.cible !== null ? `, objectif ${prix(o.cible * f, d)}` : ' (stop suiveur)'} · en ce moment ${rFr2(o.latentR)}.</p>` : '<p><b>Position en cours :</b> aucune, il attend le prochain signal de sa règle.</p>'}
+    <div class="rp-tiles">${tuiles}</div>
+    ${lignes ? `<div class="rp-tab"><table><thead><tr><th>Entrée</th><th>Sens</th><th>Prix</th><th>Sortie</th><th>Résultat</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p>Aucun trade sur la période : sa règle ne s’est pas déclenchée.</p>'}
+    <p class="rp-note">Source : ${esc(sourceDe(a.paire))}, bougies de 15 min. Règle appliquée à la lettre : entrée à la clôture de la bougie du signal, et si le stop et l’objectif sont touchés dans la même bougie, on compte le stop. 1 R = ${R_DOLLARS} $ fictifs (1 % d’un compte de 10 000 $). Sans spread ni commission. Des résultats passés ne garantissent rien, et ce n’est pas un conseil financier.</p></div>`);
+}
+const ETAGE_NOM = ['01 · Forex', '02 · Indices et or', '03 · Crypto'];
+function ouvrirClassement() {
+  const res = VRAIS.res ? Object.entries(VRAIS.res) : [];
+  const lignes = res.sort((x, y) => y[1].stats.totalR - x[1].stats.totalR).map(([k, r], i) => { const [e, nom] = [+k.split(':')[0], k.slice(k.indexOf(':') + 1)], st = r.stats;
+    return `<tr><td class="rp-m">${i + 1}</td><td><b>${esc(nom)}</b>${r.strat.provisoire ? ' <small>(provisoire)</small>' : ''}<br><small>${esc(ETAGE_NOM[e])} · ${esc(r.strat.actif)}</small></td><td class="rp-m">${st.n}</td><td class="rp-m">${pctFr(st.reussite)}</td><td class="rp-m ${st.totalR >= 0 ? 'rp-up' : 'rp-down'}">${rFr2(st.totalR)}</td><td class="rp-m">${st.facteurProfit === null ? '—' : st.facteurProfit.toFixed(2).replace('.', ',')}</td><td class="rp-m">${rFr2(-st.drawdownR)}</td><td>${r.ouvert ? (r.ouvert.sens > 0 ? '🟢 achat' : '🔴 vente') : '—'}</td></tr>`; }).join('');
+  const manque = Object.keys(SRC_BOTS).filter((n) => !VRAIS.series[n] || !VRAIS.series[n].length);
+  const html = `<div class="rp-head"><div class="rp-in"><div class="rp-kick">Vraies règles · vrais cours · argent fictif</div><h2>🏆 Classement des bots</h2></div><button class="rp-x" type="button" aria-label="Fermer le classement">✕</button></div>
+  <div class="rp-in rp-body">
+    ${lignes ? `<div class="rp-tab"><table><thead><tr><th>#</th><th>Bot</th><th>Trades</th><th>Réussite</th><th>Total</th><th>Facteur de profit</th><th>Pire baisse</th><th>En cours</th></tr></thead><tbody>${lignes}</tbody></table></div>` : `<p>${VRAIS.enCours ? 'Chargement des vrais cours en cours… (la première fois, environ 3 minutes pour rester dans la limite gratuite de Twelve Data)' : 'Pas encore de données.'}</p>`}
+    ${manque.length ? `<p class="rp-note">Pas encore de données pour : ${esc(manque.join(', '))}${!cleTD() && manque.some((n) => SRC_BOTS[n].td) ? ' · mets ta clé Twelve Data dans la salle d’analyse pour le forex, l’or et les indices' : ''}.</p>` : ''}
+    <p class="rp-note">Chaque bot applique sa règle écrite (touche un bot pour la lire) aux bougies de 15 min disponibles : environ 30 jours pour le forex, l’or et la crypto, plus pour les indices (suivis par les ETF DIA, QQQ et EWG aux heures de New York). 1 R = ${R_DOLLARS} $ fictifs. Sans spread ni commission : en réel, les résultats seraient un peu moins bons. Un petit nombre de trades ne prouve rien : il en faut au moins 30 pour commencer à juger. Ce n’est pas un conseil financier.</p>
+  </div>`;
+  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html; dlg.hidden = false; dlg.querySelector('.rp-x').onclick = () => { dlg.hidden = true; };
+}
+$('#classement-open').addEventListener('click', ouvrirClassement);
 // clic sur un personnage dans la 3D : son rapport (ou le CEO)
 const ray = new THREE.Raycaster(); let downAt = null;
 cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
@@ -2098,6 +2257,7 @@ requestAnimationFrame(loop);
 <script src="backtest/moteur.js?v=20261213a"></script>
 <script src="backtest/salle.js?v=20261213a"></script>
 <script src="backtest/checkup-moteur.js?v=20261213a"></script>
+<script src="bots/strategies.js?v=20261220a"></script>
 <script src="backtest/checkup.js?v=20261213a"></script>
 </body>
 </html>
