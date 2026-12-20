@@ -633,10 +633,14 @@ function lancerEtage(i) {
 }
 // --- Cours réels : les bots restent simulés, mais leurs prix suivent le vrai marché quand une source est branchée.
 // Crypto : Binance (sans clé), CoinGecko en secours. Forex et or : Twelve Data, avec la clé saisie dans la salle d'analyse.
-// Les indices (US30, US100, GER40, US500) restent simulés : l'offre gratuite de Twelve Data ne les fournit pas.
+// Indices : l'offre gratuite de Twelve Data ne fournit pas les indices eux-mêmes, on suit donc les ETF qui les répliquent
+// (SPY ≈ US500/10, QQQ ≈ US100/41, DIA ≈ US30/100) : mouvements réels, niveau en points approché. GER40 reste simulé.
+// Un cours réel est affiché tel quel (sans bruit ni lissage) dès qu'il est reçu.
+const FACTEUR = { US500: 10, US100: 41, US30: 100 };
+const PROXY = { US500: 'SPY', US100: 'QQQ', US30: 'DIA' };
 const REEL = [
-  { src: 'td', ms: 120000, map: { EURUSD: 'EUR/USD', USDCAD: 'USD/CAD', USDJPY: 'USD/JPY', GBPUSD: 'GBP/USD' } },
-  { src: 'td', ms: 60000, map: { XAUUSD: 'XAU/USD' } },
+  { src: 'td', ms: 180000, map: { EURUSD: 'EUR/USD', USDCAD: 'USD/CAD', USDJPY: 'USD/JPY', GBPUSD: 'GBP/USD', US500: 'SPY' } },
+  { src: 'td', ms: 120000, map: { XAUUSD: 'XAU/USD', US100: 'QQQ', US30: 'DIA' } },
   { src: 'crypto', ms: 10000, map: { BTCUSD: ['BTCUSDT', 'bitcoin'], ETHUSD: ['ETHUSDT', 'ethereum'], SOLUSD: ['SOLUSDT', 'solana'], XRPUSD: ['XRPUSDT', 'ripple'] } },
 ];
 let reelTimer = null, reelMaj = 0, reelSrc = '', reelErr = '';
@@ -672,7 +676,7 @@ async function chercherReel() {
       const r = await fetch(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(syms.join(','))}&apikey=${encodeURIComponent(k)}`);
       const j = await r.json(); if (j.status === 'error' || j.code) throw new Error(j.message || 'erreur Twelve Data');
       if (i !== S.etage) return; reelSrc = 'Twelve Data';
-      Object.entries(R.map).forEach(([n, sy]) => { const o = syms.length === 1 ? j : j[sy]; if (o && o.status !== 'error') appliquerReel(n, +o.price); });
+      Object.entries(R.map).forEach(([n, sy]) => { const o = syms.length === 1 ? j : j[sy]; if (o && o.status !== 'error') appliquerReel(n, +o.price * (FACTEUR[n] || 1)); });
     }
     reelMaj = Date.now(); reelErr = '';
   } catch (e) { reelErr = !e.message || /fetch|network/i.test(e.message) ? 'connexion impossible, nouvel essai bientôt' : e.message; }
@@ -680,10 +684,11 @@ async function chercherReel() {
 }
 function majSource() {
   const el = $('#source'); if (!el) return; const R = REEL[S.etage], E = ETAGES[S.etage];
-  const reels = E.paires.map((x) => x[0]).filter((n) => P[n] && P[n].reel), sim = Object.keys(P).filter((n) => !reels.includes(n));
+  const reels = Object.keys(P).filter((n) => P[n].reel), sim = Object.keys(P).filter((n) => !reels.includes(n));
+  const nomReel = (n) => PROXY[n] ? `${esc(n)} <span title="Niveau approché à partir de l'ETF ${PROXY[n]} × ${FACTEUR[n]}">≈ ${PROXY[n]}×${FACTEUR[n]}</span>` : esc(n);
   const age = reelMaj ? Math.round((Date.now() - reelMaj) / 1000) : 0;
   let t;
-  if (reels.length) t = `COURS · <b style="color:var(--up)">réels</b> (${esc(reelSrc)}) : ${reels.map(esc).join(', ')}${sim.length ? ` · simulés : ${sim.map(esc).join(', ')}` : ''} · il y a ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'}`;
+  if (reels.length) t = `COURS · <b style="color:var(--up)">réels</b> (${esc(reelSrc)}) : ${reels.map(nomReel).join(', ')}${sim.length ? ` · simulés : ${sim.map(esc).join(', ')}` : ''} · il y a ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'}`;
   else if (R.src === 'td' && !cleTD()) t = `COURS · <b>simulés</b> · pour les vrais cours, mets ta clé Twelve Data dans la <a href="#analyse" style="color:var(--neon)">salle d’analyse</a>`;
   else t = `COURS · <b>simulés</b> · connexion aux vrais cours en cours…`;
   if (reelErr) t += ` · <span style="color:var(--down)">${esc(reelErr)}</span>`;
@@ -695,7 +700,7 @@ function demarrerReel() {
 }
 setInterval(majSource, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) chercherReel(); });
-function pasPrix(p) { p.px = p.reel ? p.px + (p.reel - p.px) * .15 + (Math.random() - .5) * p.vol * .5 : Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift();
+function pasPrix(p) { p.px = p.reel ? p.reel : Math.max(p.vol, p.px + (Math.random() - .5) * 2 * p.vol + (Math.random() - .5) * p.vol * .3); p.hist.push(p.px); if (p.hist.length > 60) p.hist.shift();
   if (p.journee) { p.cc ||= { o: p.px, h: p.px, l: p.px, c: p.px, n: 0 }; const b = p.cc; b.h = Math.max(b.h, p.px); b.l = Math.min(b.l, p.px); b.c = p.px; if (++b.n >= 6) { (p.bg ||= []).push(b); if (p.bg.length > 90) p.bg.shift(); p.cc = null; } } if (p.journee) { p.journee.push(p.px); if (p.journee.length > 3000) p.journee.shift(); } }
 const pnlDe = (a) => { const p = P[a.paire]; return (p.px - a.pos.entree) * a.pos.sens * a.pos.lots * p.val; };
 function log(txt, cls) { journal.unshift({ h: new Date().toLocaleTimeString('fr-FR'), txt, cls }); journal = journal.slice(0, 40); majJournal(); }

@@ -9,8 +9,9 @@ L'immeuble : rez-de-chaussée (salles de backtest et d'analyse, cliquables), ét
 Les bots et leurs trades restent simulés, mais leurs prix suivent le vrai marché quand une source est branchée (ligne « Cours » à gauche) :
 
 - Crypto (étage 03) : Binance, sans clé (CoinGecko en secours), toutes les 10 s.
-- Forex (étage 01) et or (étage 02) : Twelve Data, avec la clé gratuite saisie dans la salle d'analyse (même clé). Forex toutes les 2 min, or toutes les minutes, seulement pour l'étage affiché et quand l'onglet est visible, pour rester dans les 800 requêtes par jour de l'offre gratuite.
-- US30, US100, GER40, US500 : simulés (non fournis par l'offre gratuite de Twelve Data).
+- Forex et US500 (étage 01), or, US100 et US30 (étage 02) : Twelve Data, avec la clé gratuite saisie dans la salle d'analyse (même clé). Étage 01 toutes les 3 min, étage 02 toutes les 2 min, seulement pour l'étage affiché et quand l'onglet est visible, pour ménager les 800 crédits par jour de l'offre gratuite.
+- Indices : l'offre gratuite ne fournit pas les indices, on suit les ETF qui les répliquent (US500 ≈ SPY × 10, US100 ≈ QQQ × 41, US30 ≈ DIA × 100). Les mouvements sont réels, le niveau en points est approché. GER40 reste simulé.
+- Un cours réel est affiché tel quel, sans bruit ni lissage.
 
 En ligne : https://kalex440.github.io/bureau-trading-/
 
