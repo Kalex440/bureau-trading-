@@ -21,6 +21,15 @@ En ligne : https://kalex440.github.io/bureau-trading-/
 
 Bots, trades et résultats fictifs. Pas un conseil financier.
 
+## Le Pont (étage 04)
+
+Bouton « 04 Le Pont » (ou clic sur le dernier niveau de l'immeuble) : tous les bots des trois étages, plus les deux bots OPR, se réunissent sous la balustrade et le CEO fait son discours depuis la mezzanine.
+
+- Rendez-vous chaque vendredi à 20h00 (heure de l'appareil) : un bandeau propose de rejoindre le Pont, une fois par semaine.
+- Le discours (`pont/discours.js`) : bilan de la semaine tiré du journal de la salle de backtest (nombre de trades, gagnants, total en R), un message motivant adapté (bonne semaine, semaine difficile, semaine sans trade ou à l'équilibre), puis une leçon d'éducation financière qui change chaque semaine (18 leçons : règle du 1 %, drawdown, espérance, intérêts composés, levier, fonds d'urgence, inflation, corrélation, journal, revenge trading, propfirm, épargne automatique, frais, taille de position, échantillon, dettes, arnaques, investir ou trader).
+- Voix du CEO (synthèse vocale du navigateur, en français), sous-titres, texte complet, applaudissements et confettis à la fin. Réécoutable à tout moment.
+- Tests : `node --test tests/discours.test.js`
+
 ## Salle de backtest
 
 Bouton « Salle de backtest » en haut du bureau (ou adresse `#backtest`) : rejoue de vraies bougies de 15 min une par une, sans montrer la suite, pour prendre ses positions comme en direct.
