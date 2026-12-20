@@ -2,7 +2,7 @@
 
 Bureau de trading en 3D : des bots (simulés) tradent le forex, les indices et la crypto, avec un rapport détaillé par bot.
 
-L'immeuble : rez-de-chaussée (salles de backtest et d'analyse, cliquables), étage 01 forex, étage 02 indices et or, étage 03 crypto (BTC, ETH, SOL, XRP), reliés par un ascenseur. À l'ouverture on voit tout l'immeuble ; un clic sur un étage (dans l'immeuble ou dans le menu) l'isole et les autres s'effacent ; bouton « Voir tout l'immeuble » pour revenir.
+L'immeuble : rez-de-chaussée (salles de backtest et d'analyse, cliquables), étage 01 forex, étage 02 indices et or, étage 03 crypto (BTC, ETH, SOL, XRP), reliés par un ascenseur. À l'ouverture on voit tout l'immeuble ; un clic sur un étage (dans l'immeuble ou dans le menu) l'isole et les autres s'effacent ; bouton « Voir tout l'immeuble » pour revenir. À chaque niveau, les mascottes : l'ours et le taureau face à face sous la pancarte « Bear markets can't scare the bullish ».
 
 ## Cours réels
 
