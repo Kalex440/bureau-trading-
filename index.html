@@ -472,9 +472,24 @@ plante(-30, -16); plante(-14, 16); plante(30, -16);
   });
   g.position.set(27, 0, 15); g.rotation.y = -.95; scene.add(g);
 }
+// --- Les fleurs : 7 pots par étage, le long des murs et de l'entrée (même place à chaque niveau)
+const POTS = [[-30, 17.5, 0xff5d8f], [.5, 17.8, 0xffd21f], [21, 17.8, 0xb48cff], [-30.5, -6, 0xff8a3d], [-16, -17.8, 0xffffff], [25, -17.6, 0xff4d5e], [31, 10, 0x7cc4ff]];
+function fleurs(parent, mk) {
+  const cache = {}, m = (c) => cache[c] || (cache[c] = mk(c));
+  POTS.forEach(([x, z, coul], k) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = k * .7; parent.add(g);
+    box(1.3, .9, 1.3, m(0xb5613a), 0, .45, 0, g); box(1.5, .2, 1.5, m(0x9a4e2c), 0, .95, 0, g); box(1.1, .1, 1.1, m(0x3b2a1e), 0, 1.02, 0, g); // pot en terre cuite, terreau
+    [[0, 0, 2.3], [.38, .25, 1.9], [-.35, .3, 2], [.2, -.38, 1.75], [-.25, -.3, 2.15]].forEach(([dx, dz, h]) => {
+      box(.1, h - 1, .1, m(0x2f7d45), dx * .6, .55 + h / 2, dz * .6, g); // tige
+      box(.55, .3, .55, m(coul), dx, h + .1, dz, g); box(.22, .32, .22, m(0xffe07a), dx, h + .14, dz, g); // fleur et son cœur
+    });
+    [-1, 1].forEach((sg) => { const f = box(.7, .08, .3, m(0x3c9a57), sg * .45, 1.55, 0, g); f.rotation.z = sg * .5; }); // feuilles
+  });
+}
+fleurs(scene, (c) => M(c));
 // --- Les mascottes : l'ours (marché baissier) et le taureau (marché haussier) face à face, comme sur l'affiche
 // « Bear markets can't scare the bullish ». Le même duel est posé à chaque étage, au même endroit (avant droit).
-const DUEL = { x: 10, z: 14.5, rot: 0 }; // bien droit, aligné sur le sol
+const DUEL = { x: 15, z: 14.5, rot: 0 }; // bien droit, aligné sur le sol
 const pancarteDuel = (() => {
   const t = toile(1024, 300), g = t.g;
   g.fillStyle = '#e9d3a6'; rr(g, 6, 6, 1012, 288, 26); g.fill(); g.lineWidth = 10; g.strokeStyle = '#4a3523'; g.stroke();
@@ -1022,6 +1037,7 @@ const etagesImmeuble = NIVEAUX.map((n, s) => {
     });
     box(10, .1, 6, mat(0x2f4a6b, { roughness: 1 }), 0, .08, 14, c); // tapis d'accueil
   }
+  fleurs(c, (c0) => mat(c0)); // 7 pots de fleurs, à chaque niveau
   duel(c, (c0) => mat(c0), (m) => { m.userData.base = 1; mats.push(m); return m; }); // l'ours et le taureau, à chaque niveau
   if (n.type === 'pont') { // maquette du Pont : mezzanine, balustrade dorée, rangées de bots ; un clic y entre
     box(22, 4.4, 7, mat(0x1d1e24), 0, 2.2, z0 + 3.5, c); const orM = basic(0xffd21f, .9);
@@ -1692,6 +1708,7 @@ let pontActif = false, pontMasques = [], ceoPont = null, brasCEO = null, pontBot
   [-23, 23].forEach((x) => { const e = panneauTexte(x < 0 ? 'DISCIPLINE' : 'GESTION DU RISQUE', '#d65cff', 6); e.position.set(x, 5.5, z0 + .6); pontG.add(e); });
   const spot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe07a, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); spot.scale.set(10, 12, 1); spot.position.set(0, 7, z0 + 4.6); pontG.add(spot);
   // le CEO sur la mezzanine, face aux bots
+  fleurs(pontG, (c) => M(c));
   duel(pontG, (c) => M(c)); // l'ours et le taureau, comme à chaque étage
   ceoPont = ceo.clone(); ceoPont.position.set(0, 4.52, z0 + 4.8); ceoPont.rotation.y = 0; ceoPont.scale.setScalar(1.35); pontG.add(ceoPont);
   brasCEO = ceoPont.children.find((o) => o.isMesh && Math.abs(o.position.x - 1.15) < .01 && Math.abs(o.position.y - 1.9) < .01) || null;
