@@ -90,7 +90,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
   <div class="etat">MON BUREAU · <b id="nOp">0</b> en opération · <b id="nRep">0</b> au repos</div>
   <div class="etat" id="source" aria-live="polite"></div>
   <button id="ceo-open" type="button">★ Parler au CEO</button>
-  <button id="assist-open" type="button">☕ Mon assistante</button>
+  <button id="assist-open" type="button">☕ Ronda</button>
   <button id="vueImmeuble" type="button" aria-pressed="false" style="display:block;margin-top:8px;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:40px">🏢 Voir tout l’immeuble</button>
 </section>
 
@@ -279,7 +279,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
   <ol id="pontTout" hidden></ol>
 </section>
 <section id="assist" hidden aria-label="Assistante · discussion et journal de trading">
-  <div class="ah"><span class="ceo-av" id="assist-portrait" style="border-color:#ff9fbf;color:#ff9fbf;overflow:hidden">☕</span><span><b>Ton assistante</b><small>Envoie une capture de ton trade : elle remplit ton journal</small></span><button id="assist-x" type="button" aria-label="Fermer">✕</button></div>
+  <div class="ah"><span class="ceo-av" id="assist-portrait" style="border-color:#ff9fbf;color:#ff9fbf;overflow:hidden">☕</span><span><b>Ronda</b><small>Envoie une capture de ton trade : elle remplit ton journal</small></span><button id="assist-x" type="button" aria-label="Fermer">✕</button></div>
   <div class="at" role="tablist"><button type="button" data-t="chat" aria-pressed="true">💬 Discussion</button><button type="button" data-t="journal" aria-pressed="false">📒 Journal</button></div>
   <div id="assist-chat">
     <div id="ac-fil" aria-live="polite"></div>
@@ -1533,7 +1533,7 @@ function conclureEntree() {
     if (c.dernier && !c.sig.termine) { const ecart = (c.dernier - c.sig.entree) * ENT.sens / c.sig.risque; if (ecart > 0.5) l.push(`Attention : le prix est déjà à ${nbFr(ecart, 1)} R de l’entrée. Entrer maintenant dégrade ton ratio : attends un retour ou passe.`); }
   } else if (c && ENT.actifCours) l.push('\n🎯 Pas de signal OPR dans ce sens aujourd’hui : je n’ai pas de point d’entrée à te proposer selon tes règles.');
   if (c && c.hist && c.hist.n) l.push(`\n📈 Historique de tes règles OPR sur ${ENT.actif} (${c.hist.seances} dernières séances) : ${c.hist.n} trades, ${nbFr(c.hist.reussite * 100, 0)} % gagnants, ${c.hist.moyenneR >= 0 ? '+' : ''}${nbFr(c.hist.moyenneR)} R en moyenne.${c.hist.n < 20 ? ' Petit échantillon : à prendre avec prudence.' : ''}`);
-  l.push('\nAprès l’entrée : vérifie sens, taille, stop et TP sur MT5. Ton assistante a déjà créé la fiche dans ton journal (☕ Mon assistante).\n95 % = respect de ta liste, pas une chance de gain. Ce n’est pas un conseil financier.');
+  l.push('\nAprès l’entrée : vérifie sens, taille, stop et TP sur MT5. Ronda, ton assistante, a déjà créé la fiche dans ton journal (☕ Ronda).\n95 % = respect de ta liste, pas une chance de gain. Ce n’est pas un conseil financier.');
   dire('c', l.join('\n'));
   jtDepuisCheckup({ actif: ENT.actif === 'autre' ? 'Autre actif' : ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), sig: c && c.sig, date: c && c.date });
   try { const h = lireLS('ceo.entrees.v1', []); h.unshift({ quand: new Date().toISOString(), actif: ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), bloquants: bloque }); localStorage.setItem('ceo.entrees.v1', JSON.stringify(h.slice(0, 100))); } catch (e) { /* stockage indisponible */ }
@@ -1557,7 +1557,7 @@ $('#ceo-btns').addEventListener('click', (e) => {
 // (vrais cours Twelve Data) et ne te demande que ce qu'elle ne peut pas savoir : pris ou pas, ressenti, leçon.
 const CLE_JT = 'journal.trading.v1';
 // Portrait de l'assistante (même style voxel que dans le bureau)
-const AVATAR_ASSIST = `<svg class="assist-av" viewBox="0 0 40 48" aria-hidden="true"><rect x="7" y="2" width="26" height="9" fill="#3b2416"/><rect x="15" y="0" width="10" height="5" fill="#3b2416"/><rect x="7" y="8" width="26" height="22" fill="#f1c7a5"/><rect x="5" y="8" width="4" height="18" fill="#3b2416"/><rect x="31" y="8" width="4" height="18" fill="#3b2416"/><rect x="13" y="16" width="4" height="4" fill="#111"/><rect x="23" y="16" width="4" height="4" fill="#111"/><rect x="16" y="24" width="8" height="2" fill="#b0505a"/><rect x="6" y="31" width="28" height="17" fill="#2b2f3d"/><rect x="16" y="31" width="8" height="12" fill="#f2f2f2"/><rect x="14" y="30" width="12" height="3" fill="#ff7aa8"/></svg>`;
+const AVATAR_ASSIST = `<svg class="assist-av" viewBox="0 0 40 48" aria-hidden="true"><rect x="12" y="0" width="16" height="7" fill="#6b3a1f"/><rect x="9" y="3" width="5" height="4" fill="#7d4524"/><rect x="26" y="3" width="5" height="4" fill="#7d4524"/><rect x="6" y="6" width="28" height="6" fill="#6b3a1f"/><rect x="7" y="9" width="26" height="21" fill="#f0c6a2"/><rect x="4" y="9" width="5" height="20" fill="#6b3a1f"/><rect x="31" y="9" width="5" height="20" fill="#6b3a1f"/><rect x="3" y="20" width="3" height="5" fill="#7d4524"/><rect x="34" y="20" width="3" height="5" fill="#7d4524"/><rect x="11" y="14" width="8" height="7" fill="none" stroke="#3a3a3a" stroke-width="1.4"/><rect x="21" y="14" width="8" height="7" fill="none" stroke="#3a3a3a" stroke-width="1.4"/><rect x="19" y="16" width="2" height="1.4" fill="#3a3a3a"/><rect x="14" y="16" width="3" height="3" fill="#3b2416"/><rect x="24" y="16" width="3" height="3" fill="#3b2416"/><rect x="16" y="25" width="8" height="2" fill="#c0606a"/><rect x="6" y="24" width="2" height="4" fill="#e3b341"/><rect x="32" y="24" width="2" height="4" fill="#e3b341"/><rect x="6" y="31" width="28" height="17" fill="#1c1c20"/><rect x="15" y="31" width="10" height="2" fill="#2a2a30"/></svg>`;
 const jtLire = () => lireLS(CLE_JT, []);
 const jtEcrire = (l) => { try { localStorage.setItem(CLE_JT, JSON.stringify(l)); } catch (e) { /* stockage plein ou bloqué */ } };
 const dateFr = (d) => d.split('-').reverse().join('/');
@@ -1576,24 +1576,36 @@ function tasseCafe() {
   const v = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: .35, depthWrite: false })); v.scale.set(.5, .9, 1); v.position.y = .65; t.add(v); t.userData.vapeur = v;
   return t;
 }
-const assistante = (() => {
-  const g = new THREE.Group(), peau = M(0xf1c7a5), chev = M(0x3b2416), tailleur = M(0x2b2f3d, { roughness: .6 }), revers = M(0x1a1e29), rose = M(0xff7aa8), noir = M(0x0a0a0c, { roughness: .3 });
-  box(.4, .8, .4, M(0x2a2228), -.28, .5, 0, g); box(.4, .8, .4, M(0x2a2228), .28, .5, 0, g); // jambes
-  box(.5, .16, .66, noir, -.28, .08, .06, g); box(.5, .16, .66, noir, .28, .08, .06, g); // escarpins
-  box(1.3, .62, .85, tailleur, 0, 1.08, 0, g); box(1.3, 1.0, .85, tailleur, 0, 1.88, 0, g); // jupe et veste
-  box(.42, .85, .06, M(0xf2f2f2), 0, 1.98, .43, g); box(.12, .85, .07, revers, -.28, 1.95, .44, g); box(.12, .85, .07, revers, .28, 1.95, .44, g); // chemise et revers
-  box(.55, .14, .09, rose, 0, 2.33, .45, g); // foulard
-  box(.36, 1.0, .36, tailleur, -.88, 1.88, 0, g); box(.3, .22, .3, peau, -.88, 1.28, 0, g); // bras gauche
-  box(.36, .36, .95, tailleur, .88, 2.0, .38, g); box(.3, .3, .3, peau, .88, 2.0, .9, g); // bras droit tendu qui porte le café
+const assistante = (() => { // Ronda : cheveux châtains bouclés en chignon, lunettes, créoles dorées, pull noir
+  const g = new THREE.Group(), peau = M(0xf0c6a2), chev = M(0x6b3a1f), boucle = M(0x7d4524), pull = M(0x1c1c20, { roughness: .9 }), jean = M(0x2a2f45), noir = M(0x0a0a0c, { roughness: .3 }), monture = M(0x3a3a3a), orC = M(0xe3b341, { emissive: 0x5a4200, emissiveIntensity: .5 });
+  box(.4, .8, .4, jean, -.28, .5, 0, g); box(.4, .8, .4, jean, .28, .5, 0, g); // jambes
+  box(.5, .16, .66, noir, -.28, .08, .06, g); box(.5, .16, .66, noir, .28, .08, .06, g); // bottines
+  box(1.36, 1.55, .9, pull, 0, 1.68, 0, g); box(1.42, .18, .96, M(0x26262c), 0, .95, 0, g); box(.6, .14, .5, M(0x26262c), 0, 2.47, 0, g); // pull noir, bas côtelé, col
+  box(.4, 1.0, .4, pull, -.9, 1.88, 0, g); box(.3, .22, .3, peau, -.9, 1.28, 0, g); // bras gauche
+  box(.4, .4, .95, pull, .9, 2.0, .38, g); box(.3, .3, .3, peau, .9, 2.0, .9, g); // bras droit tendu qui porte le café
   box(1.3, 1.3, 1.15, peau, 0, 3.0, 0, g); // tête
-  box(1.42, .42, 1.27, chev, 0, 3.72, 0, g); box(1.42, 1.15, .3, chev, 0, 3.2, -.56, g); box(.6, .5, .5, chev, 0, 3.95, -.5, g); // cheveux et chignon
-  box(.25, .9, 1.2, chev, -.7, 3.3, -.02, g); box(.25, .9, 1.2, chev, .7, 3.3, -.02, g);
-  box(.16, .16, .05, M(0x111111), -.3, 3.05, .59, g); box(.16, .16, .05, M(0x111111), .3, 3.05, .59, g); box(.34, .07, .05, M(0xb0505a), 0, 2.72, .59, g); // yeux et sourire
+  box(1.45, .38, 1.3, chev, 0, 3.72, 0, g); box(1.45, 1.1, .32, chev, 0, 3.2, -.58, g); // cheveux
+  box(.8, .6, .7, chev, 0, 4.12, -.15, g); [[-.32, 4.42, -.1], [.3, 4.45, -.25], [0, 4.55, .1], [-.1, 4.3, -.5], [.38, 4.2, .15]].forEach(([x, y, z]) => box(.34, .34, .34, boucle, x, y, z, g)); // chignon bouclé
+  box(.26, .95, 1.1, chev, -.72, 3.25, -.04, g); box(.26, .95, 1.1, chev, .72, 3.25, -.04, g);
+  [[-.78, 2.7, .25], [.78, 2.75, .3], [-.8, 2.95, .45], [.8, 3.05, .45]].forEach(([x, y, z]) => box(.22, .3, .22, boucle, x, y, z, g)); // mèches bouclées qui tombent
+  box(.14, .14, .05, M(0x3b2416), -.3, 3.05, .6, g); box(.14, .14, .05, M(0x3b2416), .3, 3.05, .6, g); box(.34, .07, .05, M(0xc0606a), 0, 2.72, .59, g); // yeux et sourire
+  [-.3, .3].forEach((x) => { box(.42, .05, .04, monture, x, 3.24, .62, g); box(.42, .05, .04, monture, x, 2.86, .62, g); box(.05, .42, .04, monture, x - .21, 3.05, .62, g); box(.05, .42, .04, monture, x + .21, 3.05, .62, g); }); // lunettes
+  box(.18, .05, .04, monture, 0, 3.1, .62, g);
+  [-.67, .67].forEach((x) => { box(.05, .22, .14, orC, x, 2.55, .15, g); box(.05, .06, .22, orC, x, 2.43, .15, g); }); // créoles dorées
   const tasse = tasseCafe(); tasse.position.set(.88, 2.36, .95); g.add(tasse);
-  const t = toile(512, 96); t.g.fillStyle = '#ff9fbf'; t.g.font = '700 50px Space Grotesk, sans-serif'; t.g.textAlign = 'center'; t.g.textBaseline = 'middle'; t.g.fillText('☕ ASSISTANTE', 256, 50); t.t.needsUpdate = true;
+  const t = toile(512, 96); t.g.fillStyle = '#ff9fbf'; t.g.font = '700 50px Space Grotesk, sans-serif'; t.g.textAlign = 'center'; t.g.textBaseline = 'middle'; t.g.fillText('☕ RONDA', 256, 50); t.t.needsUpdate = true;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.t, transparent: true, depthWrite: false })); s.scale.set(4.2, 4.2 * 96 / 512, 1); s.position.y = 5; g.add(s);
   const depart = { x: RX0 + 6, z: RZ0 + 3.4 };
   g.position.set(depart.x, 0, depart.z); g.rotation.y = Math.PI; scene.add(g);
+  { // son coin : post-it rose au mur et plaque « Ronda · Assistante » sur sa petite table
+    const pi = toile(256, 256), q = pi.g; q.fillStyle = '#ffb3cf'; q.fillRect(0, 0, 256, 256); q.fillStyle = '#ff7aa8'; q.fillRect(98, 0, 60, 20);
+    q.fillStyle = '#3a2a33'; q.textAlign = 'center'; q.font = '700 56px Space Grotesk, sans-serif'; q.fillText('Ronda ♥', 128, 86);
+    q.font = '500 26px Space Grotesk, sans-serif'; ['À ton écoute', 'pour t’aider et', 't’organiser ☺'].forEach((l, k) => q.fillText(l, 128, 140 + k * 34)); pi.t.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: pi.t })); m.position.set(depart.x - 3, 4.2, RZ0 + .32); m.rotation.z = .05; scene.add(m);
+    box(2.6, .14, 1.4, M(0xf5f0e6), depart.x - 3, 1.3, depart.z - 1.2); box(.14, 1.3, .14, M(0x1d1e22), depart.x - 3, .65, depart.z - 1.2); // petite table
+    const pl = toile(256, 80), r2 = pl.g; r2.fillStyle = '#f7f7f2'; r2.fillRect(0, 0, 256, 80); r2.fillStyle = '#2a2a30'; r2.textAlign = 'center'; r2.font = '700 34px Space Grotesk, sans-serif'; r2.fillText('Ronda', 128, 38); r2.font = '500 20px Space Grotesk, sans-serif'; r2.fillText('Assistante ☺', 128, 66); pl.t.needsUpdate = true;
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .38), new THREE.MeshBasicMaterial({ map: pl.t })); pm.position.set(depart.x - 3, 1.6, depart.z - .52); pm.rotation.x = -.35; scene.add(pm);
+  }
   return { g, tasse, depart, etat: 'attend', cible: null, t: 0, tassePosee: null };
 })();
 function bulle3D(texte) {
@@ -1655,7 +1667,7 @@ async function jtCompleter() {
     for (const d of window.BTMoteur.seances(bars).slice(-5)) {
       const o = AN.opr(bars, d); if (!o.signal) continue;
       const s = o.signal; let e = l.find((x) => x.date === d && x.actif === actif && x.sens === s.sens);
-      if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date: d, actif, sens: s.sens, source: 'signal OPR repéré par l’assistante', pris: null, ressenti: '', lecon: '' }; l.unshift(e); ajouts++; }
+      if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date: d, actif, sens: s.sens, source: 'signal OPR repéré par Ronda', pris: null, ressenti: '', lecon: '' }; l.unshift(e); ajouts++; }
       const avant = JSON.stringify(e);
       Object.assign(e, { heure: s.heure, entree: s.entree, stop: s.stop, tp1: s.tp1, tp2: s.tp2, etf, suite: s.suite.map((x) => `${x.type} à ${x.heure}`).join(', '), resultatRegles: s.termine ? s.resultatR : null, enCours: !s.termine, latentR: s.termine ? null : s.latentR });
       if (JSON.stringify(e) !== avant) maj++;
@@ -1665,7 +1677,7 @@ async function jtCompleter() {
   return { ok: true, ajouts, maj };
 }
 const aCompleter = (e) => e.pris == null || (e.pris && e.resultatPerso == null && e.resultatRegles == null);
-function majBadgeAssistante() { const n = jtLire().filter(aCompleter).length, b = $('#assist-open'); if (b) b.textContent = n ? `☕ Mon assistante · ${n} à compléter` : '☕ Mon assistante'; }
+function majBadgeAssistante() { const n = jtLire().filter(aCompleter).length, b = $('#assist-open'); if (b) b.textContent = n ? `☕ Ronda · ${n} à compléter` : '☕ Ronda'; }
 function statsJournal(l) {
   const pris = l.filter((e) => e.pris), r = (e) => (e.resultatPerso != null ? e.resultatPerso : e.resultatRegles);
   const fait = pris.filter((e) => r(e) != null), tot = fait.reduce((s, e) => s + r(e), 0), gagn = fait.filter((e) => r(e) > 0).length;
@@ -1877,7 +1889,7 @@ $('#assist-liste').addEventListener('change', (ev) => {
   setTimeout(async () => {
     servirCafe();
     const t = $('#assist-toast'), n0 = jtLire().filter(aCompleter).length;
-    t.innerHTML = `${AVATAR_ASSIST}<div><b>☕ Bonjour Kendji !</b> Ton assistante t’apporte un café à ton bureau.${n0 ? `<br>Ton journal : ${n0} fiche(s) à compléter.` : ''}<br><button type="button" id="assist-toast-voir">👀 La voir</button> <button type="button" id="assist-toast-ouvrir">💬 Lui parler</button></div>`;
+    t.innerHTML = `${AVATAR_ASSIST}<div><b>☕ Bonjour Kendji !</b> Ronda t’apporte un café à ton bureau.${n0 ? `<br>Ton journal : ${n0} fiche(s) à compléter.` : ''}<br><button type="button" id="assist-toast-voir">👀 La voir</button> <button type="button" id="assist-toast-ouvrir">💬 Lui parler</button></div>`;
     t.hidden = false; $('#assist-toast-ouvrir').onclick = () => { t.hidden = true; ouvrirAssistante(); }; $('#assist-toast-voir').onclick = () => { t.hidden = true; voirAssistante(); };
     setTimeout(() => { t.hidden = true; }, 20000);
     const r = await jtCompleter(); if (r.ok && r.ajouts) log(`Assistante : ${r.ajouts} signal(aux) OPR ajouté(s) au journal`, 'up');
