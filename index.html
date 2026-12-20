@@ -433,11 +433,19 @@ for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
 
 // --- Les agents (personnages en voxel)
 const COULEURS = [0xf2d16b, 0x7cc4ff, 0xb9e6ff, 0x5b7cf2, 0xf5f0e6, 0x9fe3c1, 0xffb36b, 0xc9b8ff];
+// Tous les bots portent un costume sombre : chemise blanche, cravate et pochette de leur couleur (pour les reconnaître)
+const COSTUME = M(0x1f2430, { roughness: .6 }), REVERS = M(0x151923, { roughness: .5 }), PANTALON = M(0x181b23), CHEMISE = M(0xf2f2f2), CHAUSSURE = M(0x0a0a0c, { roughness: .3 });
 function bonhomme(col) {
-  const g = new THREE.Group(), m = M(col, { roughness: .5 }), d = M(new THREE.Color(col).multiplyScalar(.7));
-  box(.55, .9, .55, d, -.35, .45, 0, g); box(.55, .9, .55, d, .35, .45, 0, g);
-  box(1.4, 1.3, .9, m, 0, 1.55, 0, g);
-  box(.4, 1.1, .4, m, -.95, 1.55, 0, g); box(.4, 1.1, .4, m, .95, 1.55, 0, g);
+  const g = new THREE.Group(), m = M(col, { roughness: .5 });
+  box(.55, .78, .55, PANTALON, -.35, .52, 0, g); box(.55, .78, .55, PANTALON, .35, .52, 0, g); // pantalon
+  box(.6, .16, .78, CHAUSSURE, -.35, .08, .08, g); box(.6, .16, .78, CHAUSSURE, .35, .08, .08, g); // chaussures
+  box(1.4, 1.3, .9, COSTUME, 0, 1.55, 0, g); // veste
+  box(.5, 1.02, .06, CHEMISE, 0, 1.68, .46, g); // chemise
+  box(.15, .92, .07, REVERS, -.32, 1.66, .47, g); box(.15, .92, .07, REVERS, .32, 1.66, .47, g); // revers
+  box(.17, .8, .08, m, 0, 1.6, .5, g); box(.27, .16, .09, m, 0, 2.1, .51, g); // cravate et nœud
+  box(.22, .08, .05, m, .5, 1.95, .47, g); // pochette
+  box(.4, 1.0, .4, COSTUME, -.95, 1.6, 0, g); box(.4, 1.0, .4, COSTUME, .95, 1.6, 0, g); // manches
+  box(.34, .24, .34, m, -.95, .98, 0, g); box(.34, .24, .34, m, .95, .98, 0, g); // mains
   box(1.5, 1.4, 1.3, m, 0, 2.95, 0, g);
   box(.5, .5, .3, m, -.55, 3.8, 0, g); box(.5, .5, .3, m, .55, 3.8, 0, g); // oreilles d'ourson
   box(.18, .18, .05, M(0x111111), -.35, 3.05, .66, g); box(.18, .18, .05, M(0x111111), .35, 3.05, .66, g);
