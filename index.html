@@ -187,14 +187,14 @@ window.ouvrirSalle = function (nom) {
 .rp-planb{border:1px dashed #2257d6;background:#eef3fd;border-radius:12px;padding:12px 16px;font-size:15px}.rp-planb b{color:#2257d6}
 </style>
 <style>
-#ceo{position:fixed;left:16px;bottom:40px;z-index:15;width:min(380px,calc(100vw - 32px));background:var(--pan);border:1px solid var(--neon);border-radius:14px;box-shadow:0 0 30px rgba(255,210,31,.15);display:flex;flex-direction:column;max-height:min(520px,70vh)}
+#ceo{position:fixed;left:16px;bottom:40px;z-index:15;width:min(380px,calc(100vw - 32px));background:var(--pan);border:1px solid var(--neon);border-radius:14px;box-shadow:0 0 30px rgba(255,210,31,.15);display:flex;flex-direction:column;max-height:min(640px,82vh)}
 #ceo[hidden]{display:none}
 .ceo-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .ceo-h b{color:var(--neon)}.ceo-h small{display:block;color:var(--dim);font-size:11px}
 .ceo-av{width:36px;height:36px;border-radius:8px;background:#1a1c24;border:2px solid var(--neon);display:grid;place-items:center;font-weight:700;color:var(--neon)}
 #ceo-x{margin-left:auto;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;width:36px;height:36px;cursor:pointer}
 #ceo-fil{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:120px}
-#ceo-fil p{margin:0;padding:8px 12px;border-radius:12px;font-size:14px;max-width:88%}
+#ceo-fil p{white-space:pre-line;margin:0;padding:8px 12px;border-radius:12px;font-size:14px;max-width:88%}
 #ceo-fil p.c{background:#22242d;border-bottom-left-radius:4px}
 #ceo-fil p.m{background:var(--neon);color:#111;align-self:flex-end;border-bottom-right-radius:4px}
 #ceo-btns{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
@@ -208,7 +208,7 @@ window.ouvrirSalle = function (nom) {
 <section id="ceo" hidden aria-label="Discussion avec le CEO">
   <div class="ceo-h"><span class="ceo-av">★</span><span><b>Le CEO</b><small>Bureau de direction · à côté du logo K</small></span><button id="ceo-x" type="button" aria-label="Fermer">✕</button></div>
   <div id="ceo-fil" aria-live="polite"></div>
-  <div id="ceo-btns"><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="opr">Mes bots OPR</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
+  <div id="ceo-btns"><button type="button" id="ceo-entree" style="border-color:var(--neon);color:var(--neon)">🎯 Valider mon entrée</button><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="opr">Mes bots OPR</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
   <form id="ceo-f"><input id="ceo-q" type="text" placeholder="Pose ta question au CEO…" aria-label="Message au CEO" autocomplete="off"><button type="submit">Envoyer</button></form>
 </section>
 <style>
@@ -1128,6 +1128,7 @@ function etatBureau() {
 }
 function repondre(q) {
   const t = q.toLowerCase(), E = etatBureau();
+  if (/entr[ée]e|valider|check.?list|confirmation|prendre (une )?position/.test(t)) { setTimeout(demarrerEntree, 300); return 'Avant de prendre position, on passe ta liste de confirmation ensemble.'; }
   const bot = A.find((a) => t.includes(a.setup.toLowerCase())) || null;
   const actif = Object.keys(P).find((n) => t.includes(n.toLowerCase()) || (n === 'GER40' && t.includes('ger30')) || (n === 'US100' && t.includes('nas')));
   if (/ferme|coupe|clôtur|clotur|stop tout/.test(t)) return fermerTout();
@@ -1144,7 +1145,7 @@ function repondre(q) {
   if (/risque|expos|ouvert/.test(t)) { const parActif = {}; E.ouv.forEach((a) => { parActif[a.paire] = (parActif[a.paire] || 0) + 1; }); const trop = Object.entries(parActif).filter(([, n]) => n >= 3); return `${E.ouv.length} positions ouvertes, latent ${fmt(E.latent)}. ${trop.length ? `Attention : ${trop.map(([n, k]) => `${k} positions sur ${n}`).join(', ')}, c'est le même risque répété.` : 'Le risque est bien réparti entre les actifs.'}`; }
   if (/conseil|faire|plan|strat/.test(t)) return E.tot < -50 ? "Journée difficile : on coupe les bots en perte et on ne cherche pas à se refaire. La règle d'or, c'est de protéger le capital." : E.tot > 50 ? 'Belle journée. Sécurise : mets en pause et laisse courir seulement les positions déjà gagnantes.' : 'Journée calme. On reste discipliné : une cassure nette, un stop, et pas plus de 1 % de risque par trade.';
   if (/bilan|résumé|resume|point|comment|ça va|ca va|journée|journee/.test(t)) return `Point du jour, étage ${ETAGES[S.etage].nom} : clôturés ${fmt(clos)}, ouverts ${fmt(E.latent)} sur ${E.ouv.length} positions, total ${fmt(E.tot)}. ${pause ? 'Les bots sont en pause.' : `${A.length - E.ouv.length} bots attendent un signal.`}`;
-  if (/bonjour|salut|hello|yo/.test(t)) return 'Bonjour. Bienvenue au bureau. Demande-moi le bilan, le meilleur bot, le risque, ou le nom d’un bot pour son rapport.';
+  if (/bonjour|salut|hello|yo/.test(t)) return 'Bonjour. Bienvenue au bureau. Avant chaque trade, clique sur « 🎯 Valider mon entrée » : je te pose ta liste de confirmation et je te donne mon avis. Tu peux aussi me demander le bilan, le meilleur bot, le risque, ou le nom d’un bot pour son rapport.';
   return "Je n'ai pas compris. Essaie : « bilan », « meilleur bot », « risque », « US30 », « Gap NY », « pause » ou « ferme tout ».";
 }
 function fermerTout() {
@@ -1159,6 +1160,143 @@ $('#ceo-x').addEventListener('click', () => { ceoUI.hidden = true; });
 $('#ceo-f').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#ceo-q'), q = i.value.trim(); if (!q) return; dire('m', q); i.value = ''; setTimeout(() => dire('c', repondre(q)), 350); });
 $('#ceo-btns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'ceo-pause') { const q = pause ? 'reprendre' : 'pause'; dire('m', b.textContent.replace(/^\S+\s/, '')); dire('c', repondre(q)); return; } dire('m', b.textContent); dire('c', repondre(b.dataset.q)); });
 $('#ceo-open').addEventListener('click', ouvrirCEO);
+
+// --- Check-up d'entrée avec le CEO : il pose toute la liste de confirmation avant une prise de position,
+// vérifie lui-même ce qu'il peut sur les vrais cours (tendances, volatilité, rectangle, cassure, rejet, niveaux),
+// puis donne son avis. Feu vert seulement si 95 % de la liste est cochée et qu'aucun point bloquant ne manque.
+// 95 % = conformité à tes règles, pas une probabilité de gain. Pas un conseil financier.
+const ENT = { actif: null, sens: 0, i: 0, rep: {}, force: {}, ctx: null, btns: null, actifCours: false };
+const lireLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const nbFr = (x, d = 2) => Number(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const flecheT = (t) => (t && t.sens > 0 ? '↗' : t && t.sens < 0 ? '↘' : '→');
+const motSens = () => (ENT.sens > 0 ? 'ton achat' : 'ta vente');
+const QUESTIONS = [
+  { id: 'calendrier', partie: 'Contexte', court: 'calendrier économique vérifié', poids: 2, bloquant: true,
+    q: () => 'As-tu regardé le calendrier économique ? Aucune annonce forte (NFP, CPI, FOMC, BCE…) dans l’heure qui vient ?' },
+  { id: 'tendance', partie: 'Contexte', court: 'trade dans le sens de H4 et H1', poids: 2,
+    q: () => `Ton trade va-t-il dans le sens des tendances H4 et H1 ?`,
+    auto: (c) => c.conf && { ok: c.conf.H1.sens === ENT.sens && c.conf.H4.sens !== -ENT.sens, txt: `H4 ${flecheT(c.conf.H4)} · H1 ${flecheT(c.conf.H1)} par rapport à ${motSens()}` } },
+  { id: 'reperes', partie: 'Contexte', court: 'repères d’hier hors du chemin vers TP2', poids: 1,
+    q: () => 'Les plus haut et plus bas d’hier laissent-ils la place jusqu’à ton TP2 ?',
+    auto: (c) => c.veille && c.sig && (() => { const lv = [c.veille.haut, c.veille.bas].filter((p) => (p - c.sig.entree) * ENT.sens > 0 && (c.sig.tp2 - p) * ENT.sens > 0); return { ok: !lv.length, txt: lv.length ? `repère d’hier à ${lv.map((p) => nbFr(p)).join(' et ')} entre l’entrée et TP2` : `hier ${nbFr(c.veille.bas)} – ${nbFr(c.veille.haut)} : rien entre l’entrée et TP2` }; })() },
+  { id: 'volatilite', partie: 'Contexte', court: 'volatilité normale', poids: 1,
+    q: () => 'La volatilité est-elle normale (ni marché endormi, ni chaos) ?',
+    auto: (c) => c.vol && { ok: c.vol.ratio >= 0.6 && c.vol.ratio <= 1.5, txt: `volatilité à ${nbFr(c.vol.ratio * 100, 0)} % de la normale` } },
+  { id: 'rectangle', partie: 'Setup', court: 'rectangle de 18h30 tracé', poids: 2, bloquant: true,
+    q: () => 'Le rectangle de 18h30 est-il tracé correctement (plus haut et plus bas de la bougie) ?',
+    auto: (c) => c.o && { ok: !!c.o.rect, txt: c.o.rect ? `rectangle ${nbFr(c.o.rect.bas)} – ${nbFr(c.o.rect.haut)}` : 'la bougie de 18h30 n’est pas encore clôturée' } },
+  { id: 'cassure', partie: 'Setup', court: 'clôture nette hors du rectangle', poids: 3, bloquant: true,
+    q: () => 'As-tu une clôture nette en dehors du rectangle (pas juste une mèche), dans le sens de ton trade ?',
+    auto: (c) => c.o && c.o.rect && { ok: !!c.o.cassure && c.o.cassure.sens === ENT.sens, txt: c.o.cassure ? `cassure du ${c.o.cassure.sens > 0 ? 'haut' : 'bas'} à ${c.o.cassure.heure}${c.o.planB ? ' (plan B)' : ''}` : 'pas encore de clôture hors du rectangle' } },
+  { id: 'rejet', partie: 'Setup', court: 'pullback sur le bord + bougie de rejet', poids: 3, bloquant: true,
+    q: () => 'Le pullback a-t-il touché le bord cassé, avec une bougie de rejet qui clôture du bon côté ?',
+    auto: (c) => c.o && c.o.cassure && { ok: !!c.sig && c.sig.sens === ENT.sens, txt: c.sig ? `rejet validé à ${c.sig.heure}` : 'pas encore de pullback avec rejet' } },
+  { id: 'delai', partie: 'Setup', court: 'signal dans le délai, pas déjà joué', poids: 2, bloquant: true,
+    q: () => 'Le signal est-il arrivé dans le délai de tes règles, et n’est-il pas déjà joué ?',
+    auto: (c) => c.o && c.o.rect && { ok: !!c.sig && !c.sig.termine && c.o.phase !== 'rien', txt: c.o.phase === 'rien' ? c.o.texte : c.sig ? (c.sig.termine ? 'le signal du jour est déjà terminé' : `signal de ${c.sig.heure}, toujours actif`) : 'pas de signal pour l’instant' } },
+  { id: 'confluence', partie: 'Setup', court: 'M15 et H1 dans le même sens', poids: 2,
+    q: () => 'Y a-t-il confluence : M15 dans le même sens que H1 (et que ton trade) ?',
+    auto: (c) => c.conf && { ok: c.conf.M15.sens === ENT.sens && c.conf.H1.sens === ENT.sens, txt: `M15 ${flecheT(c.conf.M15)} · H1 ${flecheT(c.conf.H1)}` } },
+  { id: 'stop', partie: 'Risque', court: 'stop logique derrière la bougie de rejet', poids: 2, bloquant: true,
+    q: () => 'Ton stop est-il placé derrière la bougie de rejet, à un niveau logique ?',
+    auto: (c) => c.sig && { ok: true, txt: `stop de tes règles : ${nbFr(c.sig.stop)} (${nbFr(Math.abs(c.sig.stop - c.sig.entree) / c.sig.entree * 100)} % de l’entrée). Vérifie que c’est bien le tien` } },
+  { id: 'taille', partie: 'Risque', court: 'taille de position calculée', poids: 3, bloquant: true,
+    q: () => { const r = lireLS('bt.reglages.v1', {}), cap = r.capital || 10000, pc = r.risque || 1; return `Ta taille de position est-elle calculée pour ne pas risquer plus de ${nbFr(pc, pc % 1 ? 1 : 0)} % du compte, soit ${nbFr(cap * pc / 100, 0)} $ sur ${nbFr(cap, 0)} $ ?`; } },
+  { id: 'spread', partie: 'Risque', court: 'spread normal', poids: 1, bloquant: true,
+    q: () => 'Le spread est-il normal sur ton courtier en ce moment ?' },
+  { id: 'pertemax', partie: 'Risque', court: 'perte max du jour non atteinte', poids: 3, bloquant: true,
+    q: () => 'Es-tu encore loin de ta perte maximale du jour et de la semaine ?' },
+  { id: 'refaire', partie: 'Ta tête', court: 'pas en train de te refaire', poids: 2, bloquant: true,
+    q: () => 'Honnêtement : ce trade n’est pas une tentative de te refaire après une perte ?' },
+  { id: 'repose', partie: 'Ta tête', court: 'reposé et concentré', poids: 1,
+    q: () => 'Es-tu reposé et concentré, sans pression extérieure ?' },
+  { id: 'regles', partie: 'Ta tête', court: 'trade dicté par tes règles', poids: 2, bloquant: true,
+    q: () => 'Prends-tu ce trade parce que tes règles le disent, et pas parce que tu « sens » le marché ?' },
+  { id: 'accepte', partie: 'Ta tête', court: 'perte de 1R acceptée d’avance', poids: 2, bloquant: true,
+    q: () => 'Acceptes-tu d’avance de perdre 1R si le stop est touché, sans le déplacer ?' },
+];
+
+function boutonsEntree(liste) {
+  const zone = $('#ceo-btns'); if (ENT.btns == null) ENT.btns = zone.innerHTML;
+  zone.innerHTML = liste.map(([lab, val]) => `<button type="button" data-e="${val}">${lab}</button>`).join('') + '<button type="button" data-e="annuler">✕ Annuler</button>';
+}
+function finEntree() { if (ENT.btns != null) { $('#ceo-btns').innerHTML = ENT.btns; ENT.btns = null; } ENT.actif = null; }
+function demarrerEntree() {
+  Object.assign(ENT, { actif: 'choix', sens: 0, i: 0, rep: {}, force: {}, ctx: null, actifCours: false });
+  dire('c', 'On fait le check-up de ton entrée. Je vais te poser toute ta liste de confirmation, point par point. Je vérifie moi-même sur les vrais cours ce qui peut l’être.\n\nSur quel actif veux-tu entrer ?');
+  boutonsEntree([['US30', 'a:US30'], ['US100', 'a:US100'], ['Autre actif', 'a:autre']]);
+}
+async function chargerContexte(cle) {
+  const k = lireLS('an.cle.v1', ''); if (!k) return { raison: 'pas de clé Twelve Data (à saisir dans la salle d’analyse)' };
+  const AN = window.ANMoteur, BT = window.BTMoteur;
+  const r = await fetch(`https://api.twelvedata.com/time_series?symbol=${cle === 'US30' ? 'DIA' : 'QQQ'}&interval=15min&outputsize=900&timezone=UTC&apikey=${encodeURIComponent(k)}`);
+  const bars = AN.lireTwelveData(await r.json());
+  let date = BT.heureLocale(Math.floor(Date.now() / 1000)).date, ferme = false;
+  const seances = BT.seances(bars);
+  if (!seances.includes(date) && BT.heureLocale(bars[bars.length - 1][0]).date !== date) { date = seances[seances.length - 1]; ferme = true; }
+  const o = AN.opr(bars, date);
+  return { bars, date, ferme, o, sig: o.signal || null, conf: AN.confluence(bars), veille: AN.veille(bars.filter((b) => BT.heureLocale(b[0]).date <= date)), vol: AN.atr(bars), hist: AN.oprHistorique(bars), etf: cle === 'US30' ? 'DIA' : 'QQQ', dernier: bars[bars.length - 1][4] };
+}
+async function choisirActif(cle) {
+  ENT.actif = cle; dire('m', cle === 'autre' ? 'Autre actif' : cle);
+  if (cle === 'autre') { dire('c', 'Pas de données automatiques pour cet actif : je te pose toutes les questions.\n\nAchat ou vente ?'); boutonsEntree([['Achat', 's:1'], ['Vente', 's:-1']]); return; }
+  dire('c', `Je charge les vrais cours de ${cle} (ETF ${cle === 'US30' ? 'DIA' : 'QQQ'})…`);
+  try { ENT.ctx = await chargerContexte(cle); } catch (e) { ENT.ctx = { raison: 'cours indisponibles pour l’instant' }; }
+  const c = ENT.ctx;
+  if (c.raison) { dire('c', `Je n’ai pas les cours : ${c.raison}. Je te pose donc toutes les questions.\n\nAchat ou vente ?`); ENT.ctx = null; boutonsEntree([['Achat', 's:1'], ['Vente', 's:-1']]); return; }
+  ENT.actifCours = true;
+  if (c.ferme) dire('c', `Marché fermé aujourd’hui : j’analyse la dernière séance (${c.date.split('-').reverse().join('/')}), pour l’exemple.`);
+  if (c.sig) { dire('c', `Tes règles OPR donnent un signal ${c.sig.sens > 0 ? 'd’ACHAT' : 'de VENTE'} à ${c.sig.heure} : entrée ${nbFr(c.sig.entree)}, stop ${nbFr(c.sig.stop)}, TP1 ${nbFr(c.sig.tp1)}, TP2 ${nbFr(c.sig.tp2)}.\n\nC’est ce trade que tu veux prendre ?`); boutonsEntree([['Oui, ce signal', `s:${c.sig.sens}`], [c.sig.sens > 0 ? 'Non, une vente' : 'Non, un achat', `s:${-c.sig.sens}`]]); }
+  else { dire('c', `${c.o.texte}\n\nTu veux entrer à l’achat ou à la vente ?`); boutonsEntree([['Achat', 's:1'], ['Vente', 's:-1']]); }
+}
+function poserQuestion() {
+  if (ENT.i >= QUESTIONS.length) return conclureEntree();
+  const Q = QUESTIONS[ENT.i], c = ENT.ctx, a = c && Q.auto ? Q.auto(c) : null, avant = ENT.i ? QUESTIONS[ENT.i - 1].partie : null;
+  let t = `${Q.partie !== avant ? `— ${Q.partie} —\n` : ''}${ENT.i + 1}/${QUESTIONS.length} · ${Q.q()}`;
+  if (a) { t += `\n📊 D’après les vrais cours : ${a.txt} → ${a.ok ? '✅ rempli' : '❌ pas rempli'}.`; boutonsEntree([[a.ok ? '✔ Je confirme' : '✔ Oui, mon MT5 dit autre chose', a.ok ? 'r:oui' : 'r:force'], [a.ok ? '✖ Non' : '✖ Je confirme : non', 'r:non']]); }
+  else boutonsEntree([['Oui', 'r:oui'], ['Non', 'r:non'], ['Je ne sais pas', 'r:nsp']]);
+  dire('c', t);
+}
+function conclureEntree() {
+  let total = 0, obtenu = 0; const forts = [], faibles = [], bloque = [];
+  const contre = [];
+  for (const Q of QUESTIONS) { total += Q.poids; const r = ENT.rep[Q.id]; if (r === 'oui' && ENT.force[Q.id]) { obtenu += Q.poids / 2; contre.push(Q.court); } else if (r === 'oui') { obtenu += Q.poids; forts.push(Q.court); } else { faibles.push(`${Q.court}${r === 'nsp' ? ' (incertain)' : ''}`); if (Q.bloquant) bloque.push(Q.court); } }
+  const pc = Math.round((obtenu / total) * 100);
+  const [feu, avis] = bloque.length ? ['🔴 FEU ROUGE', 'À ta place, je passe mon tour : au moins un point bloquant de ta liste n’est pas coché.']
+    : pc >= 95 ? ['🟢 FEU VERT', 'Ton entrée respecte ta liste à 95 % ou plus. Selon tes règles, c’est un trade valide.']
+      : pc >= 80 ? ['🟠 FEU ORANGE', 'Trade valide mais imparfait. Si tu y vas, réduis la taille de moitié, ou attends un meilleur alignement.']
+        : ['🔴 FEU ROUGE', 'Trop de points manquent : ce n’est pas un trade de ta méthode.'];
+  const l = [`${feu} · conformité ${pc} %`, avis];
+  if (bloque.length) l.push(`\n⛔ Bloquant : ${bloque.join(', ')}.`);
+  if (forts.length) l.push(`\n✅ Points forts : ${forts.join(', ')}.`);
+  const faiblesNB = faibles.filter((f) => !bloque.some((b) => f.startsWith(b)));
+  if (faiblesNB.length) l.push(`⚠️ Points faibles : ${faiblesNB.join(', ')}.`);
+  if (contre.length) l.push(`🤔 Tu as contredit les vrais cours sur : ${contre.join(', ')}. Je ne compte ces points qu’à moitié : revérifie sur ton MT5.`);
+  const c = ENT.ctx;
+  if (c && c.sig && c.sig.sens === ENT.sens) {
+    const rel = (p) => `${p >= c.sig.entree ? '+' : '−'}${nbFr(Math.abs(p - c.sig.entree) / c.sig.entree * 100)} %`;
+    const mt5 = (lireLS('an.reglages.v1', {}).mt5 || {})[ENT.actif], ratio = mt5 > 0 ? mt5 / c.dernier : null, conv = (p) => (ratio ? ` ≈ ${nbFr(p * ratio, 1)} MT5` : '');
+    l.push(`\n🎯 Mon point d’entrée (prix ETF ${c.etf}) :\nEntrée ${nbFr(c.sig.entree)}${conv(c.sig.entree)}\nStop ${nbFr(c.sig.stop)} (${rel(c.sig.stop)})${conv(c.sig.stop)}\nTP1 1R ${nbFr(c.sig.tp1)} (${rel(c.sig.tp1)})${conv(c.sig.tp1)}\nTP2 2R ${nbFr(c.sig.tp2)} (${rel(c.sig.tp2)})${conv(c.sig.tp2)}${ratio ? '' : '\nReporte les écarts en % sur ton MT5 (ou tape ton prix MT5 dans la salle d’analyse pour la conversion).'}`);
+    if (c.dernier && !c.sig.termine) { const ecart = (c.dernier - c.sig.entree) * ENT.sens / c.sig.risque; if (ecart > 0.5) l.push(`Attention : le prix est déjà à ${nbFr(ecart, 1)} R de l’entrée. Entrer maintenant dégrade ton ratio : attends un retour ou passe.`); }
+  } else if (c && ENT.actifCours) l.push('\n🎯 Pas de signal OPR dans ce sens aujourd’hui : je n’ai pas de point d’entrée à te proposer selon tes règles.');
+  if (c && c.hist && c.hist.n) l.push(`\n📈 Historique de tes règles OPR sur ${ENT.actif} (${c.hist.seances} dernières séances) : ${c.hist.n} trades, ${nbFr(c.hist.reussite * 100, 0)} % gagnants, ${c.hist.moyenneR >= 0 ? '+' : ''}${nbFr(c.hist.moyenneR)} R en moyenne.${c.hist.n < 20 ? ' Petit échantillon : à prendre avec prudence.' : ''}`);
+  l.push('\nAprès l’entrée : vérifie sens, taille, stop et TP sur MT5, et note le trade dans ton journal.\n95 % = respect de ta liste, pas une chance de gain. Ce n’est pas un conseil financier.');
+  dire('c', l.join('\n'));
+  try { const h = lireLS('ceo.entrees.v1', []); h.unshift({ quand: new Date().toISOString(), actif: ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), bloquants: bloque }); localStorage.setItem('ceo.entrees.v1', JSON.stringify(h.slice(0, 100))); } catch (e) { /* stockage indisponible */ }
+  log(`CEO : check-up d’entrée ${ENT.actif} ${ENT.sens > 0 ? 'achat' : 'vente'} · ${feu.replace(/^\S+\s/, '')} (${pc} %)`, bloque.length || pc < 80 ? 'down' : pc >= 95 ? 'up' : '');
+  finEntree();
+}
+$('#ceo-btns').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'ceo-entree') { e.stopImmediatePropagation(); dire('m', 'Valider mon entrée'); demarrerEntree(); return; }
+  const v = b.dataset.e; if (v === undefined) return;
+  e.stopImmediatePropagation();
+  if (v === 'annuler') { dire('m', 'Annuler'); dire('c', 'Check-up annulé. Pas de trade sans liste complète.'); finEntree(); return; }
+  const [k, val] = v.split(':');
+  if (k === 'a') return choisirActif(val);
+  if (k === 's') { ENT.sens = +val; dire('m', b.textContent); poserQuestion(); return; }
+  if (k === 'r') { dire('m', b.textContent); const id = QUESTIONS[ENT.i].id; if (val === 'force') ENT.force[id] = true; ENT.rep[id] = val === 'force' ? 'oui' : val; ENT.i++; setTimeout(poserQuestion, 250); }
+}, true);
 
 // --- Grand écran de l'étage 02 : chandeliers du US100 ou du US30, en direct, avec le rectangle OPR du bot
 function dessinerBougies(g, W, H, nom, grand) {
