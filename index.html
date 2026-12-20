@@ -988,7 +988,7 @@ const etagesImmeuble = NIVEAUX.map((n, s) => {
     });
     box(10, .1, 6, mat(0x2f4a6b, { roughness: 1 }), 0, .08, 14, c); // tapis d'accueil
   }
-  if (n.type !== 'pont') duel(c, (c0) => mat(c0), (m) => { m.userData.base = 1; mats.push(m); return m; }); // l'ours et le taureau, à chaque niveau
+  duel(c, (c0) => mat(c0), (m) => { m.userData.base = 1; mats.push(m); return m; }); // l'ours et le taureau, à chaque niveau
   if (n.type === 'pont') { // maquette du Pont : mezzanine, balustrade dorée, rangées de bots ; un clic y entre
     box(22, 4.4, 7, mat(0x1d1e24), 0, 2.2, z0 + 3.5, c); const orM = basic(0xffd21f, .9);
     box(22, .25, .25, orM, 0, 5.7, z0 + 7, c); for (let x = -10.5; x <= 10.5; x += 3) box(.15, 1.25, .15, orM, x, 5.05, z0 + 7, c);
@@ -1476,6 +1476,7 @@ let pontActif = false, pontMasques = [], ceoPont = null, brasCEO = null, pontBot
   [-23, 23].forEach((x) => { const e = panneauTexte(x < 0 ? 'DISCIPLINE' : 'GESTION DU RISQUE', '#d65cff', 6); e.position.set(x, 5.5, z0 + .6); pontG.add(e); });
   const spot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe07a, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); spot.scale.set(10, 12, 1); spot.position.set(0, 7, z0 + 4.6); pontG.add(spot);
   // le CEO sur la mezzanine, face aux bots
+  duel(pontG, (c) => M(c)); // l'ours et le taureau, comme à chaque étage
   ceoPont = ceo.clone(); ceoPont.position.set(0, 4.52, z0 + 4.8); ceoPont.rotation.y = 0; ceoPont.scale.setScalar(1.35); pontG.add(ceoPont);
   brasCEO = ceoPont.children.find((o) => o.isMesh && Math.abs(o.position.x - 1.15) < .01 && Math.abs(o.position.y - 1.9) < .01) || null;
   // tous les bots des trois étages, plus les deux bots OPR
