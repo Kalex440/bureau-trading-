@@ -68,3 +68,24 @@ test('heure locale des places (heure d’hiver et d’été)', () => {
   assert.equal(B.local('America/New_York', Date.UTC(2026, 6, 15, 13, 30) / 1000).m, 9 * 60 + 30);
   assert.equal(B.local('Asia/Tokyo', Date.UTC(2026, 11, 15, 0, 15) / 1000).m, 9 * 60 + 15);
 });
+
+test('filtre news : horaires des annonces et décisions de la Fed', () => {
+  const B = require('../bots/strategies.js'), t = (s) => Date.parse(s) / 1000;
+  assert.equal(B.enNews('US30', t('2026-12-18T13:30:00Z')), 'USD 8h30');          // 8h30 à New York
+  assert.equal(B.enNews('US30', t('2026-12-18T13:50:00Z')), null);                // 20 min après : libre
+  assert.equal(B.enNews('EURUSD', t('2026-12-18T09:05:00Z')), 'EUR 10h00');       // 10h05 à Francfort
+  assert.equal(B.enNews('US100', t('2026-12-09T19:05:00Z')), 'USD 14h00 (Fed)');  // jour de FOMC
+  assert.equal(B.enNews('US100', t('2026-12-10T19:05:00Z')), null);               // lendemain : pas de Fed
+  assert.equal(B.enNews('US30', t('2026-12-19T13:30:00Z')), null);                // samedi
+});
+
+test('filtre news : aucun trade n’entre pendant une annonce, et les signaux évités sont comptés', () => {
+  const B = require('../bots/strategies.js');
+  const bars = []; let p = 100, t = Date.parse('2026-11-02T00:00:00Z') / 1000; let x = 7;
+  const rnd = () => { x = (x * 16807) % 2147483647; return x / 2147483647 - .5; };
+  for (let k = 0; k < 2500; k++) { const o = p; p = p * (1 + rnd() * .006); bars.push([t, o, Math.max(o, p) * 1.001, Math.min(o, p) * .999, p]); t += 900; }
+  const sans = B.lancerTous({ US30: bars }), avec = B.lancerTous({ US30: bars }, { news: true });
+  let evites = 0;
+  for (const k of Object.keys(sans)) { if (!avec[k]) continue; evites += avec[k].evites || 0; assert.ok(avec[k].trades.every((tr) => !B.enNews('US30', tr.tE)), k); }
+  assert.ok(evites > 0);
+});

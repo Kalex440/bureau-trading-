@@ -205,23 +205,48 @@
   const tf = (m) => (x) => (m === 15 ? x : x.tf(m));
 
   // OPR (tes règles) : rectangle de 18h30, cassure, pullback avec rejet, TP1 1R (moitié, stop à l'entrée), TP2 2R
-  function simulerOPR(bars) {
-    const trades = []; let ouvert = null;
+  function simulerOPR(bars, actif, news) {
+    const trades = []; let ouvert = null, evites = 0;
     for (const d of BT.seances(bars)) {
       const r = AN.opr(bars, d); if (r.phase !== 'signal') continue; const s = r.signal;
       const tE = bars[s.i][0] + 900, fin = s.suite.length ? s.suite[s.suite.length - 1] : null;
+      if (news && enNews(actif, tE)) { evites++; continue; }
       const t = { tE, sens: s.sens, entree: s.entree, stop: s.stop, cible: s.tp2, risque: s.risque, r: s.termine ? s.resultatR : null };
       if (s.termine) { t.tS = (fin && fin.t ? fin.t + 900 : tE); t.sortie = fin ? fin.prix : s.entree; t.raison = fin ? fin.type : 'clôture'; trades.push(t); }
       else ouvert = { ...t, latentR: s.latentR };
     }
-    return { trades, ouvert };
+    return { trades, ouvert, evites };
+  }
+
+  // ---------- filtre « news » : pas de nouvelle entrée 15 min avant ou après une annonce importante ----------
+  // Horaires habituels des annonces à fort impact (heure locale de chaque place, jours de semaine),
+  // plus les décisions de la Fed (FOMC) : communiqué à 14h00 et conférence à 14h30 à New York.
+  const FOMC = ['2026-01-28', '2026-03-18', '2026-04-29', '2026-06-17', '2026-07-29', '2026-09-16', '2026-10-28', '2026-12-09',
+    '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17']; // federalreserve.gov (calendrier 2027 révisé le 12/11/2026)
+  const ANNONCES = {
+    USD: { tz: 'America/New_York', h: [8 * 60 + 30, 10 * 60], fomc: true }, // emploi (NFP), inflation (CPI, PPI), ventes au détail, PIB… ; ISM, confiance…
+    CAD: { tz: 'America/Toronto', h: [8 * 60 + 30] },   // emploi, inflation canadiens
+    EUR: { tz: 'Europe/Berlin', h: [10 * 60] },          // inflation, PIB, ZEW zone euro
+    GBP: { tz: 'Europe/London', h: [7 * 60] },           // inflation, PIB, emploi britanniques
+    JPY: { tz: 'Asia/Tokyo', h: [8 * 60 + 50] },         // PIB, Tankan japonais
+  };
+  const DEVISES = { EURUSD: ['USD', 'EUR'], USDCAD: ['USD', 'CAD'], USDJPY: ['USD', 'JPY'], GBPUSD: ['USD', 'GBP'], XAUUSD: ['USD'],
+    US30: ['USD'], US100: ['USD'], US500: ['USD'], GER40: ['EUR', 'USD'], BTCUSD: ['USD'], ETHUSD: ['USD'], SOLUSD: ['USD'], XRPUSD: ['USD'] };
+  const MARGE_NEWS = 15;
+  function enNews(actif, t) { // t = heure d'entrée (secondes UTC) ; renvoie le nom de l'annonce évitée, ou null
+    for (const dev of DEVISES[actif] || ['USD']) {
+      const a = ANNONCES[dev], l = local(a.tz, t); if (l.j === 0 || l.j === 6) continue;
+      const heures = a.h.slice(); if (a.fomc && FOMC.includes(l.date)) heures.push(14 * 60, 14 * 60 + 30);
+      for (const h of heures) if (Math.abs(l.m - h) <= MARGE_NEWS) return `${dev} ${Math.floor(h / 60)}h${String(h % 60).padStart(2, '0')}${a.fomc && h >= 14 * 60 ? ' (Fed)' : ''}`;
+    }
+    return null;
   }
 
   // ---------- moteur : une position à la fois ----------
-  function simuler(bars, strat, autres = {}) {
-    if (strat.opr) return simulerOPR(bars);
+  function simuler(bars, strat, autres = {}, opts = {}) {
+    if (strat.opr) return simulerOPR(bars, strat.actif, opts.news);
     const x = contexte(bars, autres), trades = [], rr = strat.rr || 2, maxB = strat.maxBougies || 96;
-    let pos = null;
+    let pos = null, evites = 0;
     for (let i = 60; i < bars.length; i++) {
       const b = bars[i];
       if (pos) {
@@ -238,11 +263,12 @@
       if (!sig || !sig.sens) continue;
       const entree = b[4], risque = Math.abs(entree - sig.stop);
       if (!(risque > 0) || risque > entree * .08 || (x.atr[i] && risque < x.atr[i] * .25)) continue;
+      if (opts.news && enNews(strat.actif, b[0] + 900)) { evites++; continue; } // annonce importante : on n'entre pas
       const cible = strat.suiveur ? null : sig.cible !== undefined ? sig.cible : entree + sig.sens * rr * risque;
       pos = { i, tE: b[0] + 900, sens: sig.sens, entree, stop: sig.stop, stop0: sig.stop, cible, risque };
     }
     const ouvert = pos ? { tE: pos.tE, sens: pos.sens, entree: pos.entree, stop: pos.stop, cible: pos.cible, risque: pos.risque, latentR: Math.round((bars[bars.length - 1][4] - pos.entree) * pos.sens / pos.risque * 100) / 100 } : null;
-    return { trades, ouvert };
+    return { trades, ouvert, evites };
   }
 
   // ---------- les bots du bureau : leur actif et leur règle ----------
@@ -299,17 +325,17 @@
   };
 
   // Lance tous les bots sur les bougies disponibles. series = { EURUSD: [...], ... }. Renvoie { 'etage:setup': { strat, trades, ouvert, stats } }.
-  function lancerTous(series) {
+  function lancerTous(series, opts = {}) {
     const ctxAutres = {}; Object.entries(series).forEach(([k, b]) => { if (b && b.length > 60) ctxAutres[k] = contexte(b); });
     const out = {};
     for (const [cle, strat] of Object.entries(BOTS)) {
       const b = series[strat.actif]; if (!b || b.length < 80) continue;
-      const r = simuler(b, strat, ctxAutres);
+      const r = simuler(b, strat, ctxAutres, opts);
       out[cle] = { strat, ...r, stats: BT.statistiques(r.trades), debut: b[0][0], fin: b[b.length - 1][0] + 900 };
     }
     return out;
   }
 
-  const api = { BOTS, simuler, lancerTous, contexte, ema, atr, rsi, local, croise };
+  const api = { BOTS, simuler, lancerTous, contexte, ema, atr, rsi, local, croise, enNews, FOMC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.BotsRegles = api;
 })(typeof window !== 'undefined' ? window : globalThis);
