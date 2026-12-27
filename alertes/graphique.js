@@ -112,42 +112,82 @@ function svgOPR(a, bars, date, o = A.opr(bars, date)) {
   return out.join('');
 }
 
-// --- Tableau visuel du check-up de 16h45
+// --- Tableau visuel du check-up de 16h45 (modèle choisi par Kendji le 27/12/2026)
 function svgCheckup(actifs, donnees, date) {
-  const W = 1200, lh = 118, H = 125 + actifs.length * lh + 50;
-  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `<rect width="${W}" height="${H}" fill="${C.fond}"/>`];
-  out.push(txt(40, 58, 'Check-up de 16h45', { taille: 36, gras: true }), txt(40, 92, `${date.split('-').reverse().join('/')} · tendances H4 / H1 / M15 et repères d’hier`, { taille: 17, coul: C.doux }));
-  const fleche = (t) => (t.sens > 0 ? ['↗', C.hausse] : t.sens < 0 ? ['↘', C.baisse] : ['→', C.neutre]);
+  const B = { fond: '#030b1c', panneau: '#07152d', tete: '#0a2247', bord: '#2b6cb8', trait: '#1c4a80', bleu: '#3b9dff', vert: '#12a63a', rouge: '#dc1f2e', jaune: '#ffb000', gris: '#475569', sombre: '#1a1300' };
+  const W = 1200, L = 24, R = W - 24, lh = 94, yT = 122, yL = yT + 66, yB = yL + actifs.length * lh, yP = yB + 20, hP = 282, yG = yP + hP + 20, H = yG + 100 + 24;
+  const col = [L, 250, 402, 554, 706, 990, R], mil = (j) => (col[j] + col[j + 1]) / 2;
+  const boite = (x, y, w, h, bord, fond = B.panneau) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${fond}" stroke="${bord}" stroke-width="2.5"/>`;
+  const m = (x, y, s, taille, coul = C.blanc, gras = true) => txt(x, y, s, { taille, coul, gras, ancre: 'middle' });
+  // flèche dessinée (pointe vers la droite, puis tournée) : hausse, baisse ou neutre
+  const fleche = (x, y, sens, e = 1) => sens
+    ? `<path transform="translate(${x} ${y}) rotate(${sens > 0 ? -45 : 45}) scale(${e})" d="M-18 -5 H2 V-14 L20 0 L2 14 V5 H-18 Z" fill="${sens > 0 ? C.hausse : C.baisse}"/>`
+    : `<path transform="translate(${x} ${y}) scale(${e})" d="M-22 0 L-8 -12 V-4 H8 V-12 L22 0 L8 12 V4 H-8 V12 Z" fill="#cbd5e1"/>`;
+  const coche = (x, y, coul = C.blanc) => `<path d="M${x - 9} ${y} l6 7 l12 -14" stroke="${coul}" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const croix = (x, y) => `<path d="M${x - 7} ${y - 7} l14 14 M${x + 7} ${y - 7} l-14 14" stroke="${C.blanc}" stroke-width="4.5" stroke-linecap="round"/>`;
+  const agenda = (x, y, e = 1) => `<g transform="translate(${x} ${y}) scale(${e})" fill="none" stroke="${C.blanc}" stroke-width="3"><rect x="-17" y="-14" width="34" height="31" rx="4"/><path d="M-17 -4 H17 M-9 -19 V-10 M9 -19 V-10"/><path d="M-9 4 h3 M-1.500 4 h3 M6 4 h3 M-9 11 h3 M-1.500 11 h3 M6 11 h3" stroke-width="4"/></g>`;
+
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `<rect width="${W}" height="${H}" fill="${B.fond}"/>`];
+  out.push(boite(L, 24, R - L, 78, B.bord, B.tete), m(W / 2 + 28, 76, `Point des marchés – ${date.split('-').reverse().join('/')} à 16h45`, 36), agenda(116, 64, 1.25));
+
+  // tableau
+  out.push(boite(L, yT, R - L, yB - yT, B.bord), `<path d="M${L + 2} ${yL} V${yT + 14} q0 -12 12 -12 H${R - 14} q12 0 12 12 V${yL} Z" fill="${B.tete}"/>`);
+  ['Instrument', 'H4', 'H1', 'M15', 'Zone d’hier', 'Synthèse'].forEach((s, j) => out.push(m(mil(j), yT + 42, s, 23)));
+  for (let j = 1; j < 6; j++) out.push(`<path d="M${col[j]} ${yT} V${yB}" stroke="${B.trait}" stroke-width="2"/>`);
+  const listes = { hausse: [], baisse: [], surveiller: [] };
   actifs.forEach((a, k) => {
-    const y = 125 + k * lh, d = donnees[a.cle];
-    out.push(`<rect x="30" y="${y}" width="${W - 60}" height="${lh - 14}" rx="14" fill="${C.carte}"/>`);
-    out.push(txt(56, y + 46, a.nom, { taille: 26, gras: true }));
-    if (!d || d.erreur || !d.bars?.length) { out.push(txt(56, y + 78, d?.erreur || 'non chargé', { taille: 15, coul: C.baisse })); return; }
+    const y = yL + k * lh, d = donnees[a.cle];
+    out.push(`<path d="M${L} ${y} H${R}" stroke="${B.trait}" stroke-width="2"/>`);
+    out.push(txt(L + 22, y + (a.suivi ? 46 : 57), a.nom, { taille: 30, gras: true }));
+    if (a.suivi) out.push(txt(L + 22, y + 72, `prix ${a.suivi}`, { taille: 15, coul: '#9db4d6' }));
+    if (!d || d.erreur || !d.bars?.length) {
+      const e = String(d?.erreur || 'non chargé');
+      out.push(`<rect x="${col[1] + 2}" y="${y + 2}" width="${R - col[1] - 4}" height="${lh - 4}" rx="11" fill="${B.panneau}"/>`, txt(col[1] + 22, y + 55, e.length > 80 ? `${e.slice(0, 79)}…` : e, { taille: 17, coul: '#fca5a5' }));
+      return;
+    }
     const c = A.confluence(d.bars), ve = A.veille(d.bars), vol = A.atr(d.bars);
-    out.push(txt(56, y + 78, a.suivi ? `suivi via ${a.suivi}` : 'forex', { taille: 14, coul: C.doux }));
     ['H4', 'H1', 'M15'].forEach((u, j) => {
-      const [f, coul] = fleche(c[u]), x = 260 + j * 112;
-      out.push(`<rect x="${x}" y="${y + 22}" width="100" height="60" rx="12" fill="${coul}" fill-opacity="0.18" stroke="${coul}" stroke-opacity="0.6"/>`);
-      out.push(txt(x + 50, y + 44, u, { taille: 14, coul: C.doux, ancre: 'middle' }), txt(x + 50, y + 74, f, { taille: 26, coul, gras: true, ancre: 'middle' }));
+      const s = c[u].sens;
+      out.push(fleche(mil(j + 1), y + 34, s), m(mil(j + 1), y + 78, s > 0 ? 'Hausse' : s < 0 ? 'Baisse' : 'Neutre', 19));
     });
-    // badge de confluence
-    if (c.alignees) out.push(pastille(608, y + 28, 170, 32, c.dir > 0 ? C.hausse : C.baisse, `Confluence ${c.dir > 0 ? '↗' : '↘'} 3/3`, C.blanc, 14));
-    else if (c.score === 2 && c.dir) out.push(pastille(608, y + 28, 170, 32, C.or, `Partielle ${c.dir > 0 ? '↗' : '↘'} 2/3`, '#1a1300', 14));
-    else out.push(pastille(608, y + 28, 170, 32, C.neutre, 'Pas de confluence', C.blanc, 14));
-    // mini-courbe des 8 dernières heures avec la zone d'hier
-    const der = d.bars.slice(-32), x0 = 800, x1 = W - 60, y0 = y + 14, y1 = y + lh - 40;
-    const cl = der.map((b) => b[4]); let lo = Math.min(...cl), hi = Math.max(...cl);
-    if (ve) { lo = Math.min(lo, ve.bas); hi = Math.max(hi, ve.haut); }
-    const m = (hi - lo || hi * 0.001) * 0.08; lo -= m; hi += m;
-    const Xs = (i) => x0 + (i / (der.length - 1)) * (x1 - x0), Ys = (p) => y0 + ((hi - p) / (hi - lo)) * (y1 - y0);
-    if (ve) out.push(`<rect x="${x0}" y="${Ys(ve.haut)}" width="${x1 - x0}" height="${Math.max(1, Ys(ve.bas) - Ys(ve.haut))}" fill="${C.rect}" fill-opacity="0.12"/>`);
-    const coulC = cl[cl.length - 1] >= cl[0] ? C.hausse : C.baisse;
-    out.push(`<polyline points="${cl.map((p, i) => `${Xs(i).toFixed(1)},${Ys(p).toFixed(1)}`).join(' ')}" fill="none" stroke="${coulC}" stroke-width="2.5" stroke-linejoin="round"/>`);
-    out.push(txt(x0, y + lh - 20, ve ? `hier ${nb(ve.bas, a.dec)} – ${nb(ve.haut, a.dec)}` : '', { taille: 13, coul: '#93c5fd' }));
-    out.push(txt(x1, y + lh - 20, nb(cl[cl.length - 1], a.dec), { taille: 13, coul: C.texte, gras: true, ancre: 'end' }));
-    if (vol && vol.ratio > 1.3) out.push(txt(693, y + 88, '⚠ volatilité forte', { taille: 13, coul: C.or, gras: true, ancre: 'middle' }));
+    const fort = vol && vol.ratio > 1.3;
+    out.push(m(mil(4), y + (fort ? 46 : 55), ve ? `${nb(ve.bas, a.dec)} – ${nb(ve.haut, a.dec)}` : '—', 22));
+    if (fort) out.push(m(mil(4), y + 74, 'Volatilité forte', 16, B.jaune));
+    const x = col[5] + 9, w = R - col[5] - 18, fond = c.alignees ? (c.dir > 0 ? B.vert : B.rouge) : B.jaune;
+    out.push(`<rect x="${x}" y="${y + 9}" width="${w}" height="${lh - 18}" rx="13" fill="${fond}"/>`);
+    if (c.alignees) {
+      out.push(c.dir > 0 ? coche(x + 32, y + lh / 2) : croix(x + 32, y + lh / 2), m(x + w / 2 + 20, y + 43, c.dir > 0 ? 'Hausse' : 'Baisse', 21), m(x + w / 2 + 20, y + 69, '3/3', 21));
+      listes[c.dir > 0 ? 'hausse' : 'baisse'].push(a.nom);
+    } else { out.push(m(x + w / 2, y + 43, 'Tendance', 20, B.sombre), m(x + w / 2, y + 69, 'partagée', 20, B.sombre)); listes.surveiller.push(a.nom); }
   });
-  out.push(txt(40, H - 28, 'Bougie de référence à 18h30, rectangle tracé à 18h45. Pense au calendrier économique.', { taille: 15, coul: C.doux }));
+
+  // résumé rapide
+  const pw = 590, xi = L + pw + 18, wi = R - xi;
+  out.push(boite(L, yP, pw, hP, B.vert), `<path d="M${L} ${yP + 66} H${L + pw}" stroke="${B.vert}" stroke-width="2"/>`);
+  out.push(`<g fill="${C.hausse}"><rect x="${L + 24}" y="${yP + 38}" width="8" height="14"/><rect x="${L + 36}" y="${yP + 30}" width="8" height="22"/><rect x="${L + 48}" y="${yP + 20}" width="8" height="32"/></g>`, txt(L + 74, yP + 45, 'Résumé rapide', { taille: 27, gras: true }));
+  [['Haussiers', listes.hausse, B.vert, C.blanc], ['Baissiers', listes.baisse, B.rouge, C.blanc], ['À surveiller', listes.surveiller, B.jaune, B.sombre]].forEach(([nom, l, fond, coul], k) => {
+    const y = yP + 104 + k * 70, x = L + 226, w = pw - 242, s = l.length ? l.join(' – ') : 'Aucun';
+    out.push(k < 2 ? `<circle cx="${L + 36}" cy="${y}" r="18" fill="${fond}"/>${k ? croix(L + 36, y) : coche(L + 36, y)}` : `<path d="M${L + 36} ${y - 18} l20 35 h-40 Z" fill="${fond}" stroke="${fond}" stroke-width="4" stroke-linejoin="round"/>${m(L + 36, y + 14, '!', 23, B.sombre)}`);
+    out.push(txt(L + 68, y + 7, `${nom} :`, { taille: 19, gras: true }));
+    // la liste passe sur deux lignes au-delà de trois actifs
+    const lignes = l.length > 3 ? [l.slice(0, 3).join(' – '), l.slice(3).join(' – ')] : [s];
+    out.push(`<rect x="${x}" y="${y - 28}" width="${w}" height="56" rx="13" fill="${l.length ? fond : B.gris}"/>`);
+    lignes.forEach((t, i) => out.push(m(x + w / 2, y + 7 + (lignes.length > 1 ? (i ? 13 : -11) : 0), t, lignes.length > 1 ? 17 : l.length > 2 ? 18 : 20, l.length ? coul : C.blanc)));
+  });
+
+  // informations importantes
+  out.push(boite(xi, yP, wi, hP, B.bleu), `<path d="M${xi} ${yP + 66} H${R}" stroke="${B.bleu}" stroke-width="2"/>`);
+  out.push(`<circle cx="${xi + 38}" cy="${yP + 34}" r="18" fill="${C.blanc}"/>`, m(xi + 38, yP + 43, 'i', 25, B.tete), txt(xi + 72, yP + 45, 'Informations importantes', { taille: 27, gras: true }));
+  const ix = xi + 38, tx = xi + 78, info = (y, a1, a2) => out.push(txt(tx, y - 5, a1, { taille: 19, gras: true }), txt(tx, y + 20, a2, { taille: 18 }));
+  out.push(`<g fill="none" stroke="${C.blanc}" stroke-width="3" stroke-linecap="round"><circle cx="${ix}" cy="${yP + 104}" r="17"/><path d="M${ix} ${yP + 94} V${yP + 104} L${ix + 7} ${yP + 109}"/><path d="M${ix - 16} ${yP + 166} v-8 h8 M${ix + 8} ${yP + 158} h8 v8 M${ix + 16} ${yP + 182} v8 h-8 M${ix - 8} ${yP + 190} h-8 v-8"/></g>`, agenda(ix, yP + 244));
+  info(yP + 104, '18h30', 'Attendre la bougie de référence.'); info(yP + 174, '18h45', 'Rectangle de référence tracé.'); info(yP + 244, 'Calendrier économique', 'À vérifier avant toute prise de position.');
+
+  // légende
+  const g = yG + 38, leg = (x, s) => txt(x, g + 6, s, { taille: 17 });
+  out.push(boite(L, yG, R - L, 100, B.bord), txt(L + 22, g + 7, 'Légende', { taille: 20, gras: true }));
+  out.push(fleche(176, g, 1, 0.8), leg(200, 'Hausse'), fleche(312, g, -1, 0.8), leg(336, 'Baisse'), fleche(450, g, 0, 0.8), leg(478, 'Neutre / sans direction claire'));
+  out.push(`<rect x="796" y="${g - 18}" width="64" height="36" rx="9" fill="#1257a8"/>`, m(828, g + 7, '3/3', 20), leg(872, 'Les 3 unités de temps alignées'));
+  out.push(txt(L + 22, yG + 80, 'Ce que disent tes règles, pas un conseil financier. Vérifie les prix sur ton MT5.', { taille: 15, coul: '#9db4d6' }));
   out.push('</svg>');
   return out.join('');
 }

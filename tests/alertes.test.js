@@ -48,3 +48,14 @@ test('calendrier : agenda de la soirée et alerte 15 min avant une annonce forte
   m[0].cles.forEach((k) => deja.add(k)); assert.equal(alertesNews(cal, '2026-12-28', deja).length, 0); // une seule fois
   assert.deepEqual(agendaSoir({ evenements: [] }, now), []);
 });
+
+test('image du check-up : synthèse et résumé rapide de tous les actifs', () => {
+  const { svgCheckup } = require('../alertes/graphique.js');
+  const serie = (pas) => Array.from({ length: 900 }, (_, k) => { const p = 100 + k * pas; return b(k - 900, p, p + 0.02, p - 0.02, p); });
+  const svg = svgCheckup(ACTIFS, { US30: { bars: serie(0) }, US100: { bars: serie(0.05) }, EURUSD: { bars: serie(-0.05) }, USDCAD: { erreur: 'limite <atteinte>' } }, '2026-12-28');
+  assert.match(svg, /Point des marchés – 28\/12\/2026 à 16h45/);
+  for (const a of ACTIFS) assert.ok(svg.includes(a.nom), a.nom);
+  assert.equal(svg.match(/>3\/3</g).length, 3); // US100, EUR/USD et la légende
+  assert.match(svg, />partagée</); assert.match(svg, /limite &lt;atteinte&gt;/); assert.match(svg, /non chargé/);
+  assert.doesNotMatch(svg, /NaN|undefined/);
+});
