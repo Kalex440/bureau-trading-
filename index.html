@@ -1763,7 +1763,8 @@ function questionRonda(q) {
     + `Il trade US30 et US100 (méthode OPR : bougie de référence 18h30, rectangle 18h45 heure de La Réunion) et EUR/USD, USD/CAD, USD/JPY sur MT5 (compte de propfirm, PU Prime). `
     + `Nous sommes le ${auj.date.split('-').reverse().join('/')}, ${BTMoteur.texteHeure(auj.min)} à La Réunion.${cal ? ` Annonces fortes à venir : ${cal}.` : ''}${journal ? ` Son journal récent : ${journal}.` : ''} `
     + `Réfléchis étape par étape avant de répondre, puis donne une réponse claire et concrète. Tu réponds à TOUTES ses questions, même hors trading (études, maths, langues, vie quotidienne…). `
-    + `Pour le trading : jamais de promesse de gain ni de conseil d'achat ou de vente ferme, rappelle la gestion du risque quand c'est utile.]\n\n`;
+    + `Pour le trading : jamais de promesse de gain ni de conseil d'achat ou de vente ferme, rappelle la gestion du risque quand c'est utile. `
+    + `IMPORTANT : ici tu n'es PAS son tuteur de DCG. Ne parle jamais du DCG, de ses UE ni de révisions, ne propose jamais de réviser un chapitre et ne termine pas par un PS sur le DCG, sauf s'il te pose lui-même une question sur le DCG.]\n\n`;
   return (ctx.slice(0, 1990 - Math.min(q.length, 1200)) + q.slice(0, 1200)).slice(0, 1995);
 }
 // Appel de l'IA de Ronda (questions : fonction « tuteur » ; captures : fonction « assistante »). Renvoie { data } ou { erreur, html }.
@@ -1789,6 +1790,7 @@ async function appelerAssistante(corps) {
     return { data };
   } catch (e) { return { erreur: 'Je n’ai pas réussi à joindre ma fonction. Réessaie dans un instant.' }; }
 }
+const mdSimple = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>').replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>').replace(/^[-•]\s+/gm, '• ').replace(/\n/g, '<br>');
 const restantTxt = (d) => (d && typeof d.restant === 'number' ? `<br><small>Il te reste ${d.restant} demande${d.restant > 1 ? 's' : ''} aujourd’hui.</small>` : '');
 const SYMBOLES = [[/US ?30|DJ ?30|WS ?30|DOW|YM/i, 'US30'], [/US ?100|NAS|USTEC|NDX|NQ/i, 'US100'], [/US ?500|SPX|SP ?500|ES\b/i, 'US500'], [/GER ?40|DE ?40|DAX/i, 'GER40'], [/XAU|GOLD/i, 'XAUUSD']];
 const normActif = (s) => { if (!s) return null; for (const [re, n] of SYMBOLES) if (re.test(s)) return n; return String(s).replace(/[^A-Za-z0-9]/g, '').toUpperCase().replace(/^(EURUSD|USDCAD|USDJPY|GBPUSD|BTCUSD|ETHUSD).*/, '$1'); };
@@ -1876,7 +1878,7 @@ $('#ac-form').addEventListener('submit', async (ev) => {
   if (/expli.*(annonce|news|calendrier)/i.test(v)) { chatFil.lastElementChild && chatFil.lastElementChild.remove(); const n0 = Date.now() / 1000; return expliquerAnnonces((VRAIS.cal && VRAIS.cal.evenements || []).filter((e) => e.t > n0 && e.t < n0 + 30 * 3600 && e.impact >= 2 && MES_DEVISES.includes(e.dev)).slice(0, 3)); }
   const att = chatDire('a', 'Je réfléchis…');
   const { data, erreur } = await appelerAssistante({ mode: 'question', question: v });
-  att.innerHTML = erreur || `${esc(data.texte || 'Je n’ai pas su répondre, reformule ta question.').replace(/\n/g, '<br>')}${restantTxt(data)}`;
+  att.innerHTML = erreur || `${mdSimple(data.texte || 'Je n’ai pas su répondre, reformule ta question.')}${restantTxt(data)}`;
   chatFil.scrollTop = chatFil.scrollHeight;
 });
 
@@ -2305,7 +2307,7 @@ async function expliquerAnnonces(liste) {
   const question = `Explique-moi ${liste.length > 1 ? 'ces annonces économiques' : 'cette annonce économique'} comme si je devais la raconter à un enfant de 5 ans, en français très simple, avec une petite image de la vie de tous les jours (goûter, tirelire, cour de récré…).\n${details}\nPour ${liste.length > 1 ? 'chacune' : 'elle'}, en 3 à 4 phrases courtes : 1) ce que ça mesure ; 2) pourquoi les traders la surveillent ; 3) ce qui se passe en général si le chiffre est plus haut ou plus bas que la prévision, UNIQUEMENT pour mes actifs cités (je trade seulement US30, US100, EUR/USD, USD/CAD et USD/JPY : ne parle d'aucun autre marché), sans rien promettre ; 4) termine par « À un enfant de 5 ans, je dirais : … » en une phrase. Pas de conseil d'achat ou de vente.`;
   const att = chatDire('a', 'Je prépare une explication toute simple… 🧸');
   const { data, erreur } = await appelerAssistante({ mode: 'question', question: question.slice(0, 1990) });
-  att.innerHTML = erreur || `${esc(data.texte || 'Je n’ai pas réussi à l’expliquer, redemande-moi.').replace(/\n/g, '<br>')}${restantTxt(data)}`;
+  att.innerHTML = erreur || `${mdSimple(data.texte || 'Je n’ai pas réussi à l’expliquer, redemande-moi.')}${restantTxt(data)}`;
   chatFil.scrollTop = chatFil.scrollHeight;
 }
 
