@@ -47,7 +47,7 @@ function evenementsOPR(a, bars, date, deja) {
 }
 
 // Résumé du check-up de 16h45 : tendances, repères d'hier, rappel des horaires
-const DEVS_SUIVIES = ['USD', 'EUR', 'GBP', 'CAD', 'JPY'];
+const DEVS_SUIVIES = ['USD', 'EUR', 'CAD', 'JPY']; // annonces qui touchent US30, US100, EUR/USD, USD/CAD, USD/JPY
 const heureRE = (t) => M.texteHeure(M.heureLocale(t).min);
 const IMPACT_TXT = { 3: '🔴', 2: '🟠', 1: '🟡', 0: '⚪' };
 // Annonces de la soirée (16h45 → 6h, heure de La Réunion), comme le calendrier de Forex Factory

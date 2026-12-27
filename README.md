@@ -84,7 +84,7 @@ Les bougies sont gardées dans le navigateur et complétées toutes les 15 minut
 ## Calendrier économique (inspiré de Forex Factory et d'Investing.com)
 
 - Tâche GitHub « Calendrier économique » (`.github/workflows/calendrier.yml`, deux fois par jour) : récupère le flux public de Forex Factory (semaine en cours et suivante) et garde les annonces d'impact fort et moyen dans `news/calendrier.json`. L'historique s'allonge semaine après semaine.
-- Bouton « 📅 Calendrier » : annonces USD, EUR, GBP, CAD, JPY à l'heure de La Réunion, impact (🔴 fort, 🟠 moyen), prévision et précédent, compte à rebours jusqu'à la prochaine annonce forte.
+- Bouton « 📅 Calendrier » : seulement les annonces qui touchent les actifs tradés (USD, EUR, CAD, JPY pour US30, US100, EUR/USD, USD/CAD, USD/JPY) à l'heure de La Réunion, impact (🔴 fort, 🟠 moyen), prévision et précédent, compte à rebours jusqu'à la prochaine annonce forte.
 - Telegram : le check-up de 16h45 liste les annonces de la soirée, et une alerte part 15 min avant chaque annonce 🔴.
 - Filtre news des bots : annonces 🔴 réelles quand le calendrier couvre la date, sinon horaires types.
 - 🧸 Ronda explique une annonce (bouton sur chaque ligne du calendrier) ou les annonces à venir, comme à un enfant de 5 ans : ce que ça mesure, pourquoi on la surveille, l'effet habituel si le chiffre est plus haut ou plus bas que prévu. Dans la discussion, écrire « explique les annonces » marche aussi. Utilise une des 10 demandes par jour de sa fonction Supabase.

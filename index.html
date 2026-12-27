@@ -1856,7 +1856,7 @@ $('#ac-form').addEventListener('submit', async (ev) => {
   if (chatAttente && chatAttente.startsWith('lecon:')) { const id = chatAttente.slice(6); chatAttente = null; jtModifier(id, (x) => { x.lecon = v; }); return chatDire('a', 'Leçon notée 📝'); }
   if (/^(un |encore un )?caf[ée]/i.test(v)) { voirAssistante(); servirCafe(); return chatDire('a', 'Tout de suite ☕'); }
   if (/^(mon |le )?journal$/i.test(v)) { ongletAssistante('journal'); return; }
-  if (/expli.*(annonce|news|calendrier)/i.test(v)) { chatFil.lastElementChild && chatFil.lastElementChild.remove(); const n0 = Date.now() / 1000; return expliquerAnnonces((VRAIS.cal && VRAIS.cal.evenements || []).filter((e) => e.t > n0 && e.t < n0 + 30 * 3600 && e.impact >= 2 && ['USD', 'EUR', 'GBP', 'CAD', 'JPY'].includes(e.dev)).slice(0, 3)); }
+  if (/expli.*(annonce|news|calendrier)/i.test(v)) { chatFil.lastElementChild && chatFil.lastElementChild.remove(); const n0 = Date.now() / 1000; return expliquerAnnonces((VRAIS.cal && VRAIS.cal.evenements || []).filter((e) => e.t > n0 && e.t < n0 + 30 * 3600 && e.impact >= 2 && MES_DEVISES.includes(e.dev)).slice(0, 3)); }
   const att = chatDire('a', 'Je réfléchis…');
   const { data, erreur } = await appelerAssistante({ mode: 'question', question: v });
   att.innerHTML = erreur || `${esc(data.texte || 'Je n’ai pas su répondre, reformule ta question.').replace(/\n/g, '<br>')}${restantTxt(data)}`;
@@ -2249,7 +2249,7 @@ const JOURS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi',
 const IMPACT_COUL = { 3: '#e5484d', 2: '#f08c2e', 1: '#e6c341', 0: '#9aa3b5' }, IMPACT_NOM = { 3: 'Fort', 2: 'Moyen', 1: 'Faible', 0: 'Férié' };
 function dureeFr(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; }
 function ouvrirCalendrier() {
-  const cal = VRAIS.cal, now = Date.now() / 1000, devs = ['USD', 'EUR', 'GBP', 'CAD', 'JPY'];
+  const cal = VRAIS.cal, now = Date.now() / 1000, devs = MES_DEVISES;
   const ev = cal && cal.evenements ? cal.evenements.filter((e) => e.t > now - 2 * 86400 && e.t < now + 8 * 86400 && devs.includes(e.dev) && (calFort ? e.impact >= 3 : e.impact >= 2 || e.impact === 0)) : [];
   const proch = ev.find((e) => e.t > now && e.impact >= 3);
   let jour = '', lignes = '';
@@ -2257,7 +2257,7 @@ function ouvrirCalendrier() {
     const l = BTMoteur.heureLocale(e.t), d = new Date(e.t * 1000);
     if (l.date !== jour) { jour = l.date; const j = new Date(`${l.date}T12:00:00Z`); lignes += `<tr><td colspan="6" style="background:#eef3ff;font-weight:700;text-transform:capitalize">${JOURS_FR[j.getUTCDay()]} ${l.date.split('-').reverse().join('/')}</td></tr>`; }
     const passe = e.t < now, suivie = proch && e === proch;
-    lignes += `<tr style="${passe ? 'opacity:.45;' : ''}${suivie ? 'background:#fff4e5;' : ''}"><td class="rp-m">${heureRE(e.t)}</td><td>${Calendrier.DRAPEAUX[e.dev] || ''} <b>${esc(e.dev)}</b></td><td><span title="Impact ${IMPACT_NOM[e.impact]}" style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${IMPACT_COUL[e.impact]}"></span> ${IMPACT_NOM[e.impact]}</td><td>${esc(e.titre)}</td><td class="rp-m">${esc(e.prevision || '—')}</td><td class="rp-m">${esc(e.precedent || '—')}</td><td><button type="button" data-expl="${ev.indexOf(e)}" title="Ronda t’explique cette annonce comme à un enfant de 5 ans" aria-label="Explication simple par Ronda" style="min-height:36px;min-width:44px;border-radius:8px;border:1px solid #ff9fbf;background:#fff0f5;cursor:pointer">🧸</button></td></tr>`;
+    lignes += `<tr style="${passe ? 'opacity:.45;' : ''}${suivie ? 'background:#fff4e5;' : ''}"><td class="rp-m">${heureRE(e.t)}</td><td>${Calendrier.DRAPEAUX[e.dev] || ''} <b>${esc(e.dev)}</b></td><td><span title="Impact ${IMPACT_NOM[e.impact]}" style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${IMPACT_COUL[e.impact]}"></span> ${IMPACT_NOM[e.impact]}</td><td>${esc(e.titre)}</td><td class="rp-m">${esc(e.prevision || '—')}</td><td class="rp-m">${esc(e.precedent || '—')}</td><td><button type="button" data-expl="${ev.indexOf(e)}" title="Ronda t’explique cette annonce et son effet sur tes actifs, comme à un enfant de 5 ans" aria-label="Explication simple par Ronda" style="min-height:36px;min-width:44px;border-radius:8px;border:1px solid #ff9fbf;background:#fff0f5;cursor:pointer">🧸</button></td></tr>`;
   });
   const vide = !cal || !cal.evenements || !cal.evenements.length;
   const html = `<div class="rp-head"><div class="rp-in"><div class="rp-kick">Annonces économiques · heure de La Réunion</div><h2>📅 Calendrier économique</h2></div><button class="rp-x" type="button" aria-label="Fermer le calendrier">✕</button></div>
@@ -2265,8 +2265,8 @@ function ouvrirCalendrier() {
     ${proch ? `<div class="rp-alerte" style="border-left-color:#e5484d"><h3>⏱ Prochaine annonce forte dans ${dureeFr(proch.t - now)}</h3><p>${Calendrier.DRAPEAUX[proch.dev] || ''} <b>${esc(proch.dev)} · ${esc(proch.titre)}</b> à ${heureRE(proch.t)}${proch.prevision ? ` · prévision ${esc(proch.prevision)}` : ''}${proch.precedent ? ` · précédent ${esc(proch.precedent)}` : ''}. Les bots n’entrent pas 15 min avant et après${filtreNews ? '' : ' (filtre news désactivé dans le classement)'}.</p></div>` : ''}
     <p style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="calSoir" style="min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#ff9fbf;color:#111;font:inherit;font-weight:700;cursor:pointer">🧸 Ronda, explique-moi les annonces à venir</button><button type="button" id="calFort" style="min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #1d3f8f;background:#fff;color:#1d3f8f;font:inherit;font-weight:700;cursor:pointer">${calFort ? 'Voir aussi l’impact moyen 🟠' : 'Seulement l’impact fort 🔴'}</button></p>
     ${vide ? '<p>Le calendrier se remplit à la prochaine mise à jour automatique (tâche GitHub « Calendrier économique », deux fois par jour). En attendant, le filtre news des bots utilise les horaires types.</p>'
-      : lignes ? `<div class="rp-tab"><table><thead><tr><th>Heure</th><th>Devise</th><th>Impact</th><th>Annonce</th><th>Prévision</th><th>Précédent</th><th>Ronda</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p>Aucune annonce sur ces jours pour USD, EUR, GBP, CAD et JPY.</p>'}
-    <p class="rp-note">Source : flux public de Forex Factory${cal && cal.maj ? `, mis à jour le ${new Date(cal.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}. Devises suivies : USD (indices, or, crypto), EUR (GER40), GBP, CAD, JPY. Le résultat publié (« réel ») n’est pas affiché : regarde-le sur Forex Factory ou Investing.com juste après l’annonce. Pas un conseil financier.</p>
+      : lignes ? `<div class="rp-tab"><table><thead><tr><th>Heure</th><th>Devise</th><th>Impact</th><th>Annonce</th><th>Prévision</th><th>Précédent</th><th>Ronda</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p>Aucune annonce sur ces jours pour tes actifs (USD, EUR, CAD, JPY).</p>'}
+    <p class="rp-note">Source : flux public de Forex Factory${cal && cal.maj ? `, mis à jour le ${new Date(cal.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}. Seulement les annonces qui touchent tes actifs : USD (US30, US100 et les trois paires), EUR (EUR/USD), CAD (USD/CAD), JPY (USD/JPY). Le résultat publié (« réel ») n’est pas affiché : regarde-le sur Forex Factory ou Investing.com juste après l’annonce. Pas un conseil financier.</p>
   </div>`;
   const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html; dlg.hidden = false; dlg.querySelector('.rp-x').onclick = () => { dlg.hidden = true; };
   dlg.querySelector('#calFort').onclick = () => { calFort = !calFort; ouvrirCalendrier(); };
@@ -2275,14 +2275,17 @@ function ouvrirCalendrier() {
 }
 $('#calendrier-open').addEventListener('click', ouvrirCalendrier);
 // Ronda explique les annonces économiques comme à un enfant de 5 ans (une demande à sa fonction Supabase, quota de 10 par jour)
-const ACTIFS_DEV = { USD: 'le dollar, US30, US100, l’or et le bitcoin', EUR: 'l’euro (EUR/USD) et le DAX (GER40)', GBP: 'la livre (GBP/USD)', CAD: 'le dollar canadien (USD/CAD)', JPY: 'le yen (USD/JPY)' };
+// Les actifs que Kendji trade vraiment : US30 et US100 (OPR), EUR/USD, USD/CAD, USD/JPY → annonces USD, EUR, CAD, JPY
+const ACTIFS_DEV = { USD: 'US30, US100, EUR/USD, USD/CAD et USD/JPY', EUR: 'EUR/USD', CAD: 'USD/CAD', JPY: 'USD/JPY' };
+const MES_DEVISES = Object.keys(ACTIFS_DEV);
 async function expliquerAnnonces(liste) {
+  liste = liste.filter((e) => MES_DEVISES.includes(e.dev));
   ouvrirAssistante('chat');
-  if (!liste.length) return chatDire('a', 'Il n’y a pas d’annonce importante dans les prochaines heures. Profite du calme ☕');
+  if (!liste.length) return chatDire('a', 'Aucune annonce importante pour tes actifs (US30, US100, EUR/USD, USD/CAD, USD/JPY) dans les prochaines heures. Profite du calme ☕');
   const titres = liste.map((e) => `« ${esc(e.titre)} »`).join(', ');
   chatDire('m', `Explique-moi ${titres} comme à un enfant de 5 ans 🧸`);
-  const details = liste.map((e) => `- ${e.dev} « ${e.titre} » à ${heureRE(e.t)} (heure de La Réunion), impact ${IMPACT_NOM[e.impact].toLowerCase()}${e.prevision ? `, prévision ${e.prevision}` : ''}${e.precedent ? `, précédent ${e.precedent}` : ''} ; actifs concernés : ${ACTIFS_DEV[e.dev] || e.dev}`).join('\n');
-  const question = `Explique-moi ${liste.length > 1 ? 'ces annonces économiques' : 'cette annonce économique'} comme si je devais la raconter à un enfant de 5 ans, en français très simple, avec une petite image de la vie de tous les jours (goûter, tirelire, cour de récré…).\n${details}\nPour ${liste.length > 1 ? 'chacune' : 'elle'}, en 3 à 4 phrases courtes : 1) ce que ça mesure ; 2) pourquoi les traders la surveillent ; 3) ce qui se passe en général si le chiffre est plus haut ou plus bas que la prévision (sur les actifs cités, sans rien promettre) ; 4) termine par « À un enfant de 5 ans, je dirais : … » en une phrase. Pas de conseil d'achat ou de vente.`;
+  const details = liste.map((e) => `- ${e.dev} « ${e.titre} » à ${heureRE(e.t)} (heure de La Réunion), impact ${IMPACT_NOM[e.impact].toLowerCase()}${e.prevision ? `, prévision ${e.prevision}` : ''}${e.precedent ? `, précédent ${e.precedent}` : ''} ; mes actifs concernés : ${ACTIFS_DEV[e.dev] || e.dev}`).join('\n');
+  const question = `Explique-moi ${liste.length > 1 ? 'ces annonces économiques' : 'cette annonce économique'} comme si je devais la raconter à un enfant de 5 ans, en français très simple, avec une petite image de la vie de tous les jours (goûter, tirelire, cour de récré…).\n${details}\nPour ${liste.length > 1 ? 'chacune' : 'elle'}, en 3 à 4 phrases courtes : 1) ce que ça mesure ; 2) pourquoi les traders la surveillent ; 3) ce qui se passe en général si le chiffre est plus haut ou plus bas que la prévision, UNIQUEMENT pour mes actifs cités (je trade seulement US30, US100, EUR/USD, USD/CAD et USD/JPY : ne parle d'aucun autre marché), sans rien promettre ; 4) termine par « À un enfant de 5 ans, je dirais : … » en une phrase. Pas de conseil d'achat ou de vente.`;
   const att = chatDire('a', 'Je prépare une explication toute simple… 🧸');
   const { data, erreur } = await appelerAssistante({ mode: 'question', question: question.slice(0, 1990) });
   att.innerHTML = erreur || `${esc(data.texte || 'Je n’ai pas réussi à l’expliquer, redemande-moi.').replace(/\n/g, '<br>')}${restantTxt(data)}`;
