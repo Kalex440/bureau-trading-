@@ -38,6 +38,7 @@ Bouton « Salle de backtest » en haut du bureau (ou adresse `#backtest`) : rejo
 - Import d'un export MT5 (date, heure, ouverture, plus haut, plus bas, clôture) pour travailler sur les prix exacts du courtier.
 - Ordres avec gestion OPR (TP1 1R moitié + stop à l'entrée, TP2 2R) ou objectif unique, journal et statistiques en R, export CSV.
 - Tests du moteur : `node --test tests/moteur.test.js`
+- Outils de dessin (`backtest/outils.js`) : les 19 outils de la barre TradingView, dans une barre qu'on déplace avec sa poignée. Couleur, déplacement, Suppr pour effacer, Ctrl+Z pour annuler. Les dessins sont gardés par actif dans le navigateur (`bt.dessins.v1`) ; un dessin fait plus tard dans l'historique reste caché quand on rejoue une séance plus ancienne. Tests : `node --test tests/outils.test.js`
 
 ## Coupe-circuit et test de solidité (`backtest/risque.js`)
 

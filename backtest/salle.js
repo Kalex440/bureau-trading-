@@ -135,6 +135,7 @@
 </div>`;
   document.body.append(salle);
   const $ = (s) => salle.querySelector(s);
+  const outils = window.BTOutils.installer($('#btGraph'), message);
 
   // ---------- État ----------
   const reglages = Object.assign({ actif: 'US30', ...RQ.DEFAUTS, debut: 1065, decalage: 2 }, lire(CLE_REGLAGES, {}));
@@ -248,8 +249,8 @@
     const W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
     cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    const droite = 74, bas = 22, larg = W - droite, n = Math.max(20, Math.floor(larg / 10));
-    const debut = Math.max(0, S.cur - n + 1), vis = S.bars.slice(debut, S.cur + 1);
+    const droite = 74, bas = 22, larg = W - droite, n = Math.max(20, Math.floor(larg / 10)), vide = Math.round(n * 0.15); // place libre à droite pour dessiner la suite
+    const debut = Math.max(0, S.cur - n + vide + 1), vis = S.bars.slice(debut, S.cur + 1);
     if (!vis.length) return;
     const rect = $('#btRect').checked && S.date ? M.rectangle(S.bars, S.cur, S.date) : null;
     let hi = Math.max(...vis.map((b) => b[2])), lo = Math.min(...vis.map((b) => b[3]));
@@ -291,6 +292,9 @@
     });
     // dernier prix
     const der = vis[vis.length - 1][4]; g.fillStyle = '#ffd21f'; g.fillRect(larg, y(der) - 9, droite, 18); g.fillStyle = '#111'; g.textBaseline = 'middle'; g.fillText(prix(der), larg + 6, y(der));
+    // dessins, sur leur calque
+    outils.dessiner({ cle: S.actif === 'MT5' ? `MT5:${donnees.MT5.nom}` : S.actif, bars: S.bars, cur: S.cur, dec: S.dec, larg, larg2: W, bas: H - bas,
+      x: (i) => x(i - debut), idx: (px) => px / pas - 0.5 + debut, y, prix: (py) => hi - (py - 8) / (H - bas - 16) * (hi - lo) });
   }
 
   function majJournal() {
@@ -421,6 +425,7 @@
   $('#btX').onclick = fermer;
   addEventListener('keydown', (e) => {
     if (salle.hidden) return;
+    if (outils.clavier(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.key === 'Escape') { e.stopImmediatePropagation(); fermer(); return; }
     if (/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement?.tagName) && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'radio') return;
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); suivante(); }
