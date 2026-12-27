@@ -14,7 +14,7 @@ const ACTIFS = [
   { cle: 'USDCAD', nom: 'USD/CAD', symbole: 'USD/CAD', opr: false, dec: 5 },
   { cle: 'USDJPY', nom: 'USD/JPY', symbole: 'USD/JPY', opr: false, dec: 3 },
 ];
-const CHECKUP = 17 * 60 + 45;
+const CHECKUP = 16 * 60 + 45; // check-up envoyé à 16h45 pile (heure de La Réunion)
 const FICHIER_ETAT = path.join(__dirname, 'etat.json');
 
 const nb = (x, d) => x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -45,9 +45,9 @@ function evenementsOPR(a, bars, date, deja) {
   return out;
 }
 
-// Résumé du check-up de 17h45 : tendances, repères d'hier, rappel des horaires
+// Résumé du check-up de 16h45 : tendances, repères d'hier, rappel des horaires
 function resumeCheckup(donnees, date) {
-  const lignes = [`🕠 <b>Check-up de 17h45</b> · ${date.split('-').reverse().join('/')}`];
+  const lignes = [`🕠 <b>Check-up de 16h45</b> · ${date.split('-').reverse().join('/')}`];
   for (const a of ACTIFS) {
     const d = donnees[a.cle];
     if (!d || d.erreur) { lignes.push(`• ${a.nom} : ${d ? d.erreur : 'non chargé'}`); continue; }
@@ -112,7 +112,7 @@ async function principal() {
   for (const [i, a] of ACTIFS.entries()) { donnees[a.cle] = await chargerActif(a, process.env.TWELVE_DATA_KEY); if (i < ACTIFS.length - 1) await new Promise((r) => setTimeout(r, 1500)); }
 
   const messages = [];
-  if (test) messages.push({ cles: [], texte: '✅ <b>Alertes du bureau de trading branchées.</b> Tu recevras le check-up à 17h45 puis les étapes de l’OPR (rectangle, cassure, signal, TP et stop), avec un graphique à chaque fois, du lundi au vendredi.' });
+  if (test) messages.push({ cles: [], texte: '✅ <b>Alertes du bureau de trading branchées.</b> Tu recevras le check-up à 16h45 puis les étapes de l’OPR (rectangle, cassure, signal, TP et stop), avec un graphique à chaque fois, du lundi au vendredi.' });
   if ((maintenant.min >= CHECKUP && !deja.has(`${date}:checkup`)) || test) messages.push({ cles: test ? [] : [`${date}:checkup`], texte: resumeCheckup(donnees, date), image: () => G.svgCheckup(ACTIFS, donnees, date) });
   for (const a of ACTIFS.filter((x) => x.opr)) {
     const d = donnees[a.cle]; if (!d.bars || !d.bars.length) continue;

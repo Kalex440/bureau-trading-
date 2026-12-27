@@ -30,5 +30,5 @@ test('avant 18h30 : aucun message OPR', () => {
 
 test('résumé du check-up avec un actif en erreur', () => {
   const t = resumeCheckup({ US30: { bars: avant }, US100: { erreur: 'limite atteinte' } }, '2026-12-01');
-  assert.match(t, /Check-up de 17h45/); assert.match(t, /US100 : limite atteinte/); assert.match(t, /USD\/JPY : non chargé/);
+  assert.match(t, /Check-up de 16h45/); assert.match(t, /US100 : limite atteinte/); assert.match(t, /USD\/JPY : non chargé/);
 });

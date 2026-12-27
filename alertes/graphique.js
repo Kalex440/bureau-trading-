@@ -1,5 +1,5 @@
 // Images des alertes Telegram : graphique OPR (bougies 15 min, rectangle de 18h30, cassure, entrée, stop, objectifs)
-// et tableau visuel du check-up de 17h45. Dessinés en SVG puis convertis en PNG avec @resvg/resvg-js.
+// et tableau visuel du check-up de 16h45. Dessinés en SVG puis convertis en PNG avec @resvg/resvg-js.
 const path = require('path');
 const M = require('../backtest/moteur.js');
 const A = require('../backtest/checkup-moteur.js');
@@ -112,11 +112,11 @@ function svgOPR(a, bars, date, o = A.opr(bars, date)) {
   return out.join('');
 }
 
-// --- Tableau visuel du check-up de 17h45
+// --- Tableau visuel du check-up de 16h45
 function svgCheckup(actifs, donnees, date) {
   const W = 1200, lh = 118, H = 125 + actifs.length * lh + 50;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `<rect width="${W}" height="${H}" fill="${C.fond}"/>`];
-  out.push(txt(40, 58, 'Check-up de 17h45', { taille: 36, gras: true }), txt(40, 92, `${date.split('-').reverse().join('/')} · tendances H4 / H1 / M15 et repères d’hier`, { taille: 17, coul: C.doux }));
+  out.push(txt(40, 58, 'Check-up de 16h45', { taille: 36, gras: true }), txt(40, 92, `${date.split('-').reverse().join('/')} · tendances H4 / H1 / M15 et repères d’hier`, { taille: 17, coul: C.doux }));
   const fleche = (t) => (t.sens > 0 ? ['↗', C.hausse] : t.sens < 0 ? ['↘', C.baisse] : ['→', C.neutre]);
   actifs.forEach((a, k) => {
     const y = 125 + k * lh, d = donnees[a.cle];
