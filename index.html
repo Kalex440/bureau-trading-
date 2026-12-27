@@ -298,7 +298,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
 <section id="ceo" hidden aria-label="Discussion avec le CEO">
   <div class="ceo-h"><span class="ceo-av">★</span><span><b>Le CEO</b><small>Bureau de direction · à côté du logo K</small></span><button id="ceo-x" type="button" aria-label="Fermer">✕</button></div>
   <div id="ceo-fil" aria-live="polite"></div>
-  <div id="ceo-btns"><button type="button" id="ceo-entree" style="border-color:var(--neon);color:var(--neon)">🎯 Valider mon entrée</button><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="opr">Mes bots OPR</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
+  <div id="ceo-btns"><button type="button" id="ceo-entree" style="border-color:var(--neon);color:var(--neon)">🎯 Valider mon entrée</button><button type="button" data-q="limite du jour">🛡 Ma limite du jour</button><button type="button" data-q="bilan">Bilan du jour</button><button type="button" data-q="meilleur">Meilleur bot</button><button type="button" data-q="pire">Bot en difficulté</button><button type="button" data-q="risque">Risque ouvert</button><button type="button" data-q="opr">Mes bots OPR</button><button type="button" data-q="conseil">Ton conseil</button><button type="button" id="ceo-pause">⏸ Pause</button><button type="button" data-q="ferme tout">Fermer tout</button></div>
   <form id="ceo-f"><input id="ceo-q" type="text" placeholder="Pose ta question au CEO…" aria-label="Message au CEO" autocomplete="off"><button type="submit">Envoyer</button></form>
 </section>
 <style>
@@ -1390,6 +1390,7 @@ function etatBureau() {
 }
 function repondre(q) {
   const t = q.toLowerCase(), E = etatBureau();
+  if (/coupe.?circuit|limite|perte max|perte du jour/.test(t)) { const e = etatRisque(); return `${window.Risque.texteJour(e)}\nTu règles tes limites dans la salle de backtest, partie « Ton compte ».${e.reg.pfOk ? '' : ' Les limites de propfirm sont encore celles par défaut (5 % par jour, 10 % au total) : mets les tiennes.'}`; }
   if (/entr[ée]e|valider|check.?list|confirmation|prendre (une )?position/.test(t)) { setTimeout(demarrerEntree, 300); return 'Avant de prendre position, on passe ta liste de confirmation ensemble.'; }
   const bot = A.find((a) => t.includes(a.setup.toLowerCase())) || null;
   const actif = Object.keys(P).find((n) => t.includes(n.toLowerCase()) || (n === 'GER40' && t.includes('ger30')) || (n === 'US100' && t.includes('nas')));
@@ -1466,8 +1467,9 @@ const QUESTIONS = [
     q: () => { const r = lireLS('bt.reglages.v1', {}), cap = r.capital || 10000, pc = r.risque || 1; return `Ta taille de position est-elle calculée pour ne pas risquer plus de ${nbFr(pc, pc % 1 ? 1 : 0)} % du compte, soit ${nbFr(cap * pc / 100, 0)} $ sur ${nbFr(cap, 0)} $ ?`; } },
   { id: 'spread', partie: 'Risque', court: 'spread normal', poids: 1, bloquant: true,
     q: () => 'Le spread est-il normal sur ton courtier en ce moment ?' },
-  { id: 'pertemax', partie: 'Risque', court: 'perte max du jour non atteinte', poids: 3, bloquant: true,
-    q: () => 'Es-tu encore loin de ta perte maximale du jour et de la semaine ?' },
+  { id: 'pertemax', partie: 'Risque', court: 'perte max du jour non atteinte', poids: 3, bloquant: true, source: 'ton journal',
+    q: () => 'Es-tu encore loin de ta perte maximale du jour ? (Pense aussi à ta semaine, je ne la vérifie pas.)',
+    auto: () => { const e = etatRisque(); return { ok: !e.bloque && !e.depasserait && !e.sansResultat, txt: `${window.Risque.enR(e.r)} aujourd’hui, limite −${nbFr(e.limite, 1)} R${e.depasserait ? ', un stop de 1 R la dépasserait' : ''}${e.sansResultat ? `, mais ${e.sansResultat} trade(s) sans résultat` : ''}` }; } },
   { id: 'refaire', partie: 'Ta tête', court: 'pas en train de te refaire', poids: 2, bloquant: true,
     q: () => 'Honnêtement : ce trade n’est pas une tentative de te refaire après une perte ?' },
   { id: 'repose', partie: 'Ta tête', court: 'reposé et concentré', poids: 1,
@@ -1483,7 +1485,12 @@ function boutonsEntree(liste) {
   zone.innerHTML = liste.map(([lab, val]) => `<button type="button" data-e="${val}">${lab}</button>`).join('') + '<button type="button" data-e="annuler">✕ Annuler</button>';
 }
 function finEntree() { if (ENT.btns != null) { $('#ceo-btns').innerHTML = ENT.btns; ENT.btns = null; } ENT.actif = null; }
+// Coupe-circuit : perte du jour d'après le journal de Ronda, comparée à la limite réglée dans la salle de backtest
+const etatRisque = () => window.Risque.etatJour(lireLS('journal.trading.v1', []), window.BTMoteur.heureLocale(Math.floor(Date.now() / 1000)).date, lireLS('bt.reglages.v1', {}));
 function demarrerEntree() {
+  const jour = etatRisque();
+  if (jour.bloque) { dire('c', window.Risque.texteJour(jour)); log(`CEO : coupe-circuit, ${window.Risque.enR(jour.r)} aujourd’hui`, 'down'); return; }
+  if (jour.n || jour.aPreciser) dire('c', window.Risque.texteJour(jour));
   Object.assign(ENT, { actif: 'choix', sens: 0, i: 0, rep: {}, force: {}, ctx: null, actifCours: false });
   dire('c', 'On fait le check-up de ton entrée. Je vais te poser toute ta liste de confirmation, point par point. Je vérifie moi-même sur les vrais cours ce qui peut l’être.\n\nSur quel actif veux-tu entrer ?');
   boutonsEntree([['US30', 'a:US30'], ['US100', 'a:US100'], ['Autre actif', 'a:autre']]);
@@ -1513,9 +1520,9 @@ async function choisirActif(cle) {
 }
 function poserQuestion() {
   if (ENT.i >= QUESTIONS.length) return conclureEntree();
-  const Q = QUESTIONS[ENT.i], c = ENT.ctx, a = c && Q.auto ? Q.auto(c) : null, avant = ENT.i ? QUESTIONS[ENT.i - 1].partie : null;
+  const Q = QUESTIONS[ENT.i], c = ENT.ctx, a = Q.auto && (c || Q.source) ? Q.auto(c) : null, avant = ENT.i ? QUESTIONS[ENT.i - 1].partie : null;
   let t = `${Q.partie !== avant ? `— ${Q.partie} —\n` : ''}${ENT.i + 1}/${QUESTIONS.length} · ${Q.q()}`;
-  if (a) { t += `\n📊 D’après les vrais cours : ${a.txt} → ${a.ok ? '✅ rempli' : '❌ pas rempli'}.`; boutonsEntree([[a.ok ? '✔ Je confirme' : '✔ Oui, mon MT5 dit autre chose', a.ok ? 'r:oui' : 'r:force'], [a.ok ? '✖ Non' : '✖ Je confirme : non', 'r:non']]); }
+  if (a) { t += `\n📊 D’après ${Q.source || 'les vrais cours'} : ${a.txt} → ${a.ok ? '✅ rempli' : '❌ pas rempli'}.`; boutonsEntree([[a.ok ? '✔ Je confirme' : (Q.source ? '✔ Oui quand même, j’ai vérifié' : '✔ Oui, mon MT5 dit autre chose'), a.ok ? 'r:oui' : 'r:force'], [a.ok ? '✖ Non' : '✖ Je confirme : non', 'r:non']]); }
   else boutonsEntree([['Oui', 'r:oui'], ['Non', 'r:non'], ['Je ne sais pas', 'r:nsp']]);
   dire('c', t);
 }
@@ -1524,8 +1531,12 @@ function conclureEntree() {
   const contre = [];
   for (const Q of QUESTIONS) { total += Q.poids; const r = ENT.rep[Q.id]; if (r === 'oui' && ENT.force[Q.id]) { obtenu += Q.poids / 2; contre.push(Q.court); } else if (r === 'oui') { obtenu += Q.poids; forts.push(Q.court); } else { faibles.push(`${Q.court}${r === 'nsp' ? ' (incertain)' : ''}`); if (Q.bloquant) bloque.push(Q.court); } }
   const pc = Math.round((obtenu / total) * 100);
+  const jour = etatRisque(); // revérifié à la fin : un trade a pu être noté pendant le check-up
+  if (jour.bloque && !bloque.includes('coupe-circuit du jour')) bloque.push('coupe-circuit du jour');
   const [feu, avis] = bloque.length ? ['🔴 FEU ROUGE', 'À ta place, je passe mon tour : au moins un point bloquant de ta liste n’est pas coché.']
-    : pc >= 95 ? ['🟢 FEU VERT', 'Ton entrée respecte ta liste à 95 % ou plus. Selon tes règles, c’est un trade valide.']
+    : jour.depasserait ? ['🟠 FEU ORANGE', `Un stop de 1 R dépasserait ta limite du jour. Risque ${window.Risque.nb(Math.floor(jour.reste * 10) / 10, 1)} R au plus, ou arrête-toi là.`]
+      : jour.sansResultat ? ['🟠 FEU ORANGE', `${jour.sansResultat} trade(s) du jour sans résultat : je ne sais pas si tu es sous ta limite. Donne-les à Ronda d’abord.`]
+      : pc >= 95 ? ['🟢 FEU VERT', 'Ton entrée respecte ta liste à 95 % ou plus. Selon tes règles, c’est un trade valide.']
       : pc >= 80 ? ['🟠 FEU ORANGE', 'Trade valide mais imparfait. Si tu y vas, réduis la taille de moitié, ou attends un meilleur alignement.']
         : ['🔴 FEU ROUGE', 'Trop de points manquent : ce n’est pas un trade de ta méthode.'];
   const l = [`${feu} · conformité ${pc} %`, avis];
@@ -1533,7 +1544,7 @@ function conclureEntree() {
   if (forts.length) l.push(`\n✅ Points forts : ${forts.join(', ')}.`);
   const faiblesNB = faibles.filter((f) => !bloque.some((b) => f.startsWith(b)));
   if (faiblesNB.length) l.push(`⚠️ Points faibles : ${faiblesNB.join(', ')}.`);
-  if (contre.length) l.push(`🤔 Tu as contredit les vrais cours sur : ${contre.join(', ')}. Je ne compte ces points qu’à moitié : revérifie sur ton MT5.`);
+  if (contre.length) l.push(`🤔 Tu as contredit mes vérifications sur : ${contre.join(', ')}. Je ne compte ces points qu’à moitié : revérifie sur ton MT5.`);
   const c = ENT.ctx;
   if (c && c.sig && c.sig.sens === ENT.sens) {
     const rel = (p) => `${p >= c.sig.entree ? '+' : '−'}${nbFr(Math.abs(p - c.sig.entree) / c.sig.entree * 100)} %`;
@@ -1544,7 +1555,7 @@ function conclureEntree() {
   if (c && c.hist && c.hist.n) l.push(`\n📈 Historique de tes règles OPR sur ${ENT.actif} (${c.hist.seances} dernières séances) : ${c.hist.n} trades, ${nbFr(c.hist.reussite * 100, 0)} % gagnants, ${c.hist.moyenneR >= 0 ? '+' : ''}${nbFr(c.hist.moyenneR)} R en moyenne.${c.hist.n < 20 ? ' Petit échantillon : à prendre avec prudence.' : ''}`);
   l.push('\nAprès l’entrée : vérifie sens, taille, stop et TP sur MT5. Ronda, ton assistante, a déjà créé la fiche dans ton journal (☕ Ronda).\n95 % = respect de ta liste, pas une chance de gain. Ce n’est pas un conseil financier.');
   dire('c', l.join('\n'));
-  jtDepuisCheckup({ actif: ENT.actif === 'autre' ? 'Autre actif' : ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), sig: c && c.sig, date: c && c.date });
+  jtDepuisCheckup({ actif: ENT.actif === 'autre' ? 'Autre actif' : ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), sig: c && !c.ferme ? c.sig : null }); // fiche datée d’aujourd’hui, même avant 18h30
   try { const h = lireLS('ceo.entrees.v1', []); h.unshift({ quand: new Date().toISOString(), actif: ENT.actif, sens: ENT.sens, conformite: pc, feu: feu.replace(/^\S+\s/, ''), bloquants: bloque }); localStorage.setItem('ceo.entrees.v1', JSON.stringify(h.slice(0, 100))); } catch (e) { /* stockage indisponible */ }
   log(`CEO : check-up d’entrée ${ENT.actif} ${ENT.sens > 0 ? 'achat' : 'vente'} · ${feu.replace(/^\S+\s/, '')} (${pc} %)`, bloque.length || pc < 80 ? 'down' : pc >= 95 ? 'up' : '');
   finEntree();
@@ -1558,7 +1569,7 @@ $('#ceo-btns').addEventListener('click', (e) => {
   const [k, val] = v.split(':');
   if (k === 'a') return choisirActif(val);
   if (k === 's') { ENT.sens = +val; dire('m', b.textContent); poserQuestion(); return; }
-  if (k === 'r') { dire('m', b.textContent); const id = QUESTIONS[ENT.i].id; if (val === 'force') ENT.force[id] = true; ENT.rep[id] = val === 'force' ? 'oui' : val; ENT.i++; setTimeout(poserQuestion, 250); }
+  if (k === 'r') { if (!QUESTIONS[ENT.i]) return; dire('m', b.textContent); const id = QUESTIONS[ENT.i].id; if (val === 'force') ENT.force[id] = true; ENT.rep[id] = val === 'force' ? 'oui' : val; ENT.i++; setTimeout(poserQuestion, 250); }
 }, true);
 
 // --- L'assistante : t'apporte un café à chaque connexion et tient ton journal de trading à jour.
@@ -1659,7 +1670,7 @@ function voirAssistante() {
 // --- Journal de trading
 function jtDepuisCheckup({ actif, sens, conformite, feu, sig, date }) {
   const l = jtLire(), d = date || window.BTMoteur.heureLocale(Math.floor(Date.now() / 1000)).date;
-  let e = l.find((x) => x.date === d && x.actif === actif && x.sens === sens);
+  let e = l.find((x) => x.date === d && x.actif === actif && x.sens === sens && !x.pris); // trade déjà pris → nouvelle fiche, pour ne pas perdre son résultat
   if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date: d, actif, sens, source: 'check-up du CEO', pris: null, ressenti: '', lecon: '' }; l.unshift(e); }
   Object.assign(e, { conformite, feu, maj: new Date().toISOString() });
   if (sig && sig.sens === sens) Object.assign(e, { heure: sig.heure, entree: sig.entree, stop: sig.stop, tp1: sig.tp1, tp2: sig.tp2 });
@@ -1675,7 +1686,7 @@ async function jtCompleter() {
     try { bars = AN.lireTwelveData(await (await fetch(`https://api.twelvedata.com/time_series?symbol=${etf}&interval=15min&outputsize=900&timezone=UTC&apikey=${encodeURIComponent(k)}`)).json()); } catch (e) { continue; }
     for (const d of window.BTMoteur.seances(bars).slice(-5)) {
       const o = AN.opr(bars, d); if (!o.signal) continue;
-      const s = o.signal; let e = l.find((x) => x.date === d && x.actif === actif && x.sens === s.sens);
+      const s = o.signal; let e = l.filter((x) => x.date === d && x.actif === actif && x.sens === s.sens).pop(); // la plus ancienne : le signal du jour ne compte qu'une fois
       if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date: d, actif, sens: s.sens, source: 'signal OPR repéré par Ronda', pris: null, ressenti: '', lecon: '' }; l.unshift(e); ajouts++; }
       const avant = JSON.stringify(e);
       Object.assign(e, { heure: s.heure, entree: s.entree, stop: s.stop, tp1: s.tp1, tp2: s.tp2, etf, suite: s.suite.map((x) => `${x.type} à ${x.heure}`).join(', '), resultatRegles: s.termine ? s.resultatR : null, enCours: !s.termine, latentR: s.termine ? null : s.latentR });
@@ -1806,10 +1817,10 @@ async function reduireImage(fichier) {
 function remplirDepuisCapture(t, obs, extra = {}) {
   const l = jtLire(), actif = normActif(t.actif) || 'Actif inconnu', sens = t.sens === 'vente' ? -1 : t.sens === 'achat' ? 1 : 0;
   const date = (t.ouverture || t.fermeture || '').slice(0, 10) || window.BTMoteur.heureLocale(Math.floor(Date.now() / 1000)).date;
-  let e = l.find((x) => x.date === date && x.actif === actif && (!sens || x.sens === sens));
+  const reel = { lots: num(t.lots), entree: num(t.entree), stop: num(t.stop), tp: num(t.tp), sortie: num(t.sortie), pnl: num(t.pnl), devise: t.devise || null, ouverture: t.ouverture, fermeture: t.fermeture, statut: t.statut };
+  let e = l.find((x) => x.date === date && x.actif === actif && (!sens || x.sens === sens) && window.Risque.memeTrade(x, reel, x.sens));
   const nouveau = !e;
   if (!e) { e = { id: Math.random().toString(36).slice(2, 9), date, actif, sens: sens || 1, source: 'capture d’écran', ressenti: '', lecon: '' }; l.unshift(e); }
-  const reel = { lots: num(t.lots), entree: num(t.entree), stop: num(t.stop), tp: num(t.tp), sortie: num(t.sortie), pnl: num(t.pnl), devise: t.devise || null, ouverture: t.ouverture, fermeture: t.fermeture, statut: t.statut };
   e.reel = { ...(e.reel || {}), ...Object.fromEntries(Object.entries(reel).filter(([, v]) => v != null && v !== '')) };
   e.pris = true; if (!e.heure && t.ouverture) e.heure = t.ouverture.slice(11, 16).replace(':', 'h');
   if (obs) e.observations = obs;
@@ -2336,7 +2347,8 @@ requestAnimationFrame(loop);
 </script>
 <script src="backtest/donnees.js?v=20261213a"></script>
 <script src="backtest/moteur.js?v=20261213a"></script>
-<script src="backtest/salle.js?v=20261213a"></script>
+<script src="backtest/risque.js?v=20261227a"></script>
+<script src="backtest/salle.js?v=20261227a"></script>
 <script src="backtest/checkup-moteur.js?v=20261213a"></script>
 <script src="news/calendrier.js?v=20261227a"></script>
 <script src="bots/strategies.js?v=20261227b"></script>

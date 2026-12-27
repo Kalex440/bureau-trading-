@@ -1,7 +1,7 @@
 // Salle de backtest : rejoue de vraies bougies de 15 min une par une, sans montrer la suite,
 // pour que Kendji prenne ses positions comme en direct et tienne un journal de ses résultats.
 (function () {
-  const M = window.BTMoteur;
+  const M = window.BTMoteur, RQ = window.Risque;
   const CLE_JOURNAL = 'bt.journal.v1', CLE_REGLAGES = 'bt.reglages.v1', CLE_IMPORT = 'bt.import.v1';
   const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } };
   const ecrire = (cle, val) => { try { localStorage.setItem(cle, JSON.stringify(val)); return true; } catch { return false; } };
@@ -108,7 +108,11 @@
     <div class="bt-ligne" style="gap:10px">
       <label class="bt-champ" style="margin:0">Capital ($)<input type="number" id="btCapital" min="100" step="100"></label>
       <label class="bt-champ" style="margin:0">Risque par trade (%)<input type="number" id="btRisque" min="0.1" max="5" step="0.1" style="width:90px"></label>
+      <label class="bt-champ" style="margin:0">Stop du jour (R)<input type="number" id="btStopJour" min="0.5" max="10" step="0.5" style="width:90px"></label>
+      <label class="bt-champ" style="margin:0">Propfirm : perte max/jour (%)<input type="number" id="btPfJour" min="0.5" max="100" step="0.5"></label>
+      <label class="bt-champ" style="margin:0">Propfirm : perte max totale (%)<input type="number" id="btPfTotal" min="1" max="100" step="0.5"></label>
     </div>
+    <p class="bt-note" id="btRegNote"></p>
   </aside>
 </div>
 <div class="bt-bas">
@@ -118,6 +122,14 @@
     <canvas id="btCourbe" role="img" aria-label="Courbe de résultats cumulés en R"></canvas>
     <div class="bt-ligne" style="margin-bottom:10px"><button class="bt-b" id="btExport" type="button">⬇ Exporter en CSV</button><button class="bt-b" id="btEffacer" type="button">Effacer le journal</button></div>
     <div class="bt-tab" id="btTab"></div>
+    <h3 style="margin-top:18px">TEST DE SOLIDITÉ</h3>
+    <p class="bt-note" style="margin:0 0 10px">Le même résultat, mais avec les trades dans un autre ordre : jusqu’où ton compte aurait-il pu descendre ?</p>
+    <div class="bt-ligne" style="margin-bottom:10px;align-items:center">
+      <select id="btSolSource" aria-label="Trades à tester"><option value="journal">Mon journal de backtest</option><option value="regles">Mes règles OPR (actif affiché)</option></select>
+      <button class="bt-b jaune" id="btSolidite" type="button">🎲 Mélanger 5 000 fois</button>
+    </div>
+    <div id="btSolRes" aria-live="polite"></div>
+    <canvas id="btSolGraph" role="img" aria-label="Courbes des trades mélangés" hidden style="width:100%;height:190px;display:none"></canvas>
     <p class="bt-note">Les cours fournis sont de vraies bougies de 15 min (contrats à terme Dow Jones et Nasdaq, Yahoo Finance) sur le dernier mois. Ils diffèrent un peu des prix de PU Prime : pour travailler sur tes prix exacts et sur plus d’historique, importe un export MT5. Si le stop et un objectif sont touchés dans la même bougie, la salle compte le stop (hypothèse prudente). Le journal reste dans ce navigateur. Ce n’est pas un conseil financier.</p>
   </section>
 </div>`;
@@ -125,7 +137,7 @@
   const $ = (s) => salle.querySelector(s);
 
   // ---------- État ----------
-  const reglages = Object.assign({ actif: 'US30', capital: 10000, risque: 1, debut: 1065, decalage: 2 }, lire(CLE_REGLAGES, {}));
+  const reglages = Object.assign({ actif: 'US30', ...RQ.DEFAUTS, debut: 1065, decalage: 2 }, lire(CLE_REGLAGES, {}));
   let journal = lire(CLE_JOURNAL, []);
   const donnees = {}; // nom → { nom, source, dec, bars }
   const S = { actif: null, bars: [], dec: 0, date: null, cur: 0, pos: null, raison: '', minuteur: null };
@@ -140,6 +152,7 @@
   function choisirActif(cle) {
     if (!donnees[cle]) cle = Object.keys(donnees)[0];
     const d = donnees[cle]; S.actif = cle; S.bars = d.bars; S.dec = d.dec; reglages.actif = cle; ecrire(CLE_REGLAGES, reglages);
+    effacerSolidite();
     $('#btActif').value = cle; $('#btSource').textContent = d.source;
     const jours = M.seances(S.bars);
     $('#btSeance').innerHTML = jours.map((j) => `<option value="${j}">${new Date(j + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' })}</option>`).join('');
@@ -310,6 +323,41 @@
     pts.forEach((v, k) => (k ? g.lineTo(x(k), y(v)) : g.moveTo(x(k), y(v)))); g.stroke(); g.lineWidth = 1;
   }
 
+  // ---------- Test de solidité ----------
+  let solidite = null;
+  function effacerSolidite() { solidite = null; $('#btSolRes').innerHTML = ''; $('#btSolGraph').style.display = 'none'; }
+  function testerSolidite() {
+    const regles = $('#btSolSource').value === 'regles';
+    const rs = regles ? window.ANMoteur.oprHistorique(S.bars).trades.map((t) => t.r) : journal.map((t) => t.r);
+    const z = RQ.solidite(rs, reglages), cv = $('#btSolGraph'); solidite = z.insuffisant ? null : z;
+    cv.style.display = solidite ? 'block' : 'none'; cv.hidden = !solidite;
+    if (!solidite) { $('#btSolRes').innerHTML = `<p style="margin:0">Il faut au moins 10 trades terminés, il y en a ${z.n}. ${regles ? 'Importe un historique plus long.' : 'Continue ton backtest, ou choisis « Mes règles OPR ».'}</p>`; return; }
+    const pc = (r) => `${nbFr(r * reglages.risque, 1)} %`, tuile = (t, v, cls = '') => `<div class="bt-tuile"><small>${t}</small><b class="mono ${cls}">${v}</b></div>`;
+    const pct = z.touche * 100, chance = pct === 0 ? '0 %' : pct < 1 ? '< 1 %' : pct > 99 && pct < 100 ? '> 99 %' : `${nbFr(pct, 0)} %`;
+    $('#btSolRes').innerHTML = `<div class="bt-tuiles">${tuile('TRADES TESTÉS', z.n)}${tuile('RÉSULTAT', rFr(z.total), z.total >= 0 ? 'up' : 'down')}${tuile('PIRE BAISSE RÉELLE', `−${nbFr(z.reelle, 1)} R`)}${tuile('BAISSE TYPIQUE', `−${nbFr(z.mediane, 1)} R`)}${tuile('MAUVAIS CAS (5 %)', `−${nbFr(z.c95, 1)} R · ${pc(z.c95)}`)}${tuile('LIMITE PROPFIRM TOUCHÉE', chance, pct >= 5 ? 'down' : 'up')}</div>
+      <p style="margin:0 0 8px">${pct >= 5 ? `⚠️ À ${nbFr(reglages.risque, 1)} % par trade, ${chance} des ordres descendent de ${nbFr(reglages.pfTotal, 1)} % ou plus.` : `À ${nbFr(reglages.risque, 1)} % par trade, la limite de ${nbFr(reglages.pfTotal, 1)} % est rarement touchée (${chance}).`}${z.risqueMax && z.risqueMax < reglages.risque ? ` Sur ces trades, il aurait fallu risquer ${nbFr(z.risqueMax, 2)} % au plus par trade pour rester dessous dans 95 % des cas.` : ''}</p>
+      <p class="bt-note" style="margin:0 0 10px">Blanc : ton ordre réel. Orange : le pire. ${z.n < 100 ? `Seulement ${z.n} trades : c’est un ordre de grandeur. ` : ''}Baisse mesurée depuis le plus haut du compte, sans spread ni commission. Le futur peut être pire que le passé.${reglages.pfOk ? '' : ' Limites de propfirm par défaut : mets les tiennes dans « Ton compte ».'}</p>`;
+    dessinerSolidite();
+  }
+  function dessinerSolidite() {
+    const cv = $('#btSolGraph'), dpr = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; if (!solidite || !W) return;
+    cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const tout = [...solidite.courbes, solidite.courbe, solidite.courbePire].flat(), hi = Math.max(1, ...tout), lo = Math.min(-1, ...tout), n = solidite.n;
+    const x = (k) => 44 + k / n * (W - 54), y = (v) => 10 + (hi - v) / (hi - lo) * (H - 20);
+    g.strokeStyle = '#3a3d49'; g.beginPath(); g.moveTo(44, y(0)); g.lineTo(W, y(0)); g.stroke();
+    g.fillStyle = '#8e92a3'; g.font = '11px JetBrains Mono, monospace'; g.textBaseline = 'middle'; [hi, 0, lo].forEach((v) => g.fillText(nbFr(v, 0), 6, y(v)));
+    const trait = (c, col, ep) => { g.strokeStyle = col; g.lineWidth = ep; g.beginPath(); c.forEach((v, k) => (k ? g.lineTo(x(k), y(v)) : g.moveTo(x(k), y(v)))); g.stroke(); };
+    solidite.courbes.forEach((c) => trait(c, 'rgba(142,146,163,.28)', 1)); trait(solidite.courbePire, '#ff9a4d', 2); trait(solidite.courbe, '#eceef4', 2); g.lineWidth = 1;
+  }
+
+  // Limites : une fois le coupe-circuit déclenché, elles ne se desserrent plus avant demain
+  function majLimites() {
+    const e = RQ.etatJour(lire('journal.trading.v1', []), M.heureLocale(Math.floor(Date.now() / 1000)).date, reglages);
+    ['#btRisque', '#btStopJour', '#btPfJour', '#btCapital'].forEach((q) => { $(q).disabled = e.bloque; });
+    $('#btRegNote').textContent = e.bloque ? `⛔ Coupe-circuit déclenché (${RQ.enR(e.r)} aujourd’hui) : ces réglages sont verrouillés jusqu’à demain.`
+      : `Le CEO refuse tout check-up d’entrée à −${nbFr(e.limite, 1)} R dans la journée, d’après le journal de Ronda.${reglages.pfOk ? '' : ' Remplace les limites de propfirm par les tiennes.'}${reglages.capitalOk ? '' : ' Indique aussi ton vrai capital : tes pertes seront alors comptées en argent réel, même si ta position était trop grosse.'}`;
+  }
+
   function exporter() {
     const lignes = [['seance', 'actif', 'heure', 'sens', 'entree', 'stop', 'gestion', 'sortie', 'resultat_R', 'pourquoi']]
       .concat(journal.map((t) => [t.seance, t.actif, t.heure, t.sens > 0 ? 'achat' : 'vente', t.entree, t.stop, t.gestion, t.sortie, t.r, t.raison || '']));
@@ -351,8 +399,21 @@
   $('#btAchat').onclick = () => passerOrdre(1);
   $('#btVente').onclick = () => passerOrdre(-1);
   salle.querySelectorAll('[data-stop]').forEach((b) => (b.onclick = () => remplirStop(b.dataset.stop)));
-  $('#btCapital').value = reglages.capital; $('#btRisque').value = reglages.risque;
-  $('#btCapital').onchange = $('#btRisque').onchange = () => { reglages.capital = +$('#btCapital').value || 10000; reglages.risque = +$('#btRisque').value || 1; ecrire(CLE_REGLAGES, reglages); majTout(); };
+  const CHAMPS = { '#btCapital': 'capital', '#btRisque': 'risque', '#btStopJour': 'stopJour', '#btPfJour': 'pfJour', '#btPfTotal': 'pfTotal' };
+  for (const [q, cle] of Object.entries(CHAMPS)) {
+    $(q).value = reglages[cle];
+    $(q).onchange = () => {
+      const saisi = parseFloat(String($(q).value).replace(',', '.'));
+      if (!(saisi > 0)) { $(q).value = reglages[cle]; return; } // valeur invalide : on garde l'ancienne
+      const v = saisi, min = +$(q).min || 0, max = +$(q).max || Infinity;
+      reglages[cle] = Math.min(max, Math.max(min, v)); $(q).value = reglages[cle];
+      if (cle.startsWith('pf')) reglages.pfOk = true;
+      if (cle === 'capital') reglages.capitalOk = true;
+      ecrire(CLE_REGLAGES, reglages); majTout(); majLimites(); if (solidite) testerSolidite();
+    };
+  }
+  $('#btSolidite').onclick = testerSolidite;
+  $('#btSolSource').onchange = effacerSolidite;
   $('#btExport').onclick = exporter;
   $('#btEffacer').onclick = () => { if (journal.length && confirm(`Effacer les ${journal.length} trades du journal ? C’est définitif.`)) { journal = []; ecrire(CLE_JOURNAL, journal); majTout(); } };
   $('#btImport').onclick = () => $('#btFichier').click();
@@ -364,11 +425,11 @@
     if (/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement?.tagName) && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'radio') return;
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); suivante(); }
   }, true);
-  addEventListener('resize', () => { if (!salle.hidden) { dessiner(); majJournal(); } });
+  addEventListener('resize', () => { if (!salle.hidden) { dessiner(); majJournal(); dessinerSolidite(); } });
 
   let pret = false;
   function ouvrir() {
-    salle.hidden = false;
+    salle.hidden = false; majLimites();
     if (!pret) { pret = true; chargerDonnees(); remplirActifs(); choisirActif(reglages.actif); } else majTout();
     $('#btSuivante').focus();
   }

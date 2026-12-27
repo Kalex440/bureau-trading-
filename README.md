@@ -39,6 +39,12 @@ Bouton « Salle de backtest » en haut du bureau (ou adresse `#backtest`) : rejo
 - Ordres avec gestion OPR (TP1 1R moitié + stop à l'entrée, TP2 2R) ou objectif unique, journal et statistiques en R, export CSV.
 - Tests du moteur : `node --test tests/moteur.test.js`
 
+## Coupe-circuit et test de solidité (`backtest/risque.js`)
+
+- **Coupe-circuit** : avant chaque check-up d'entrée, le CEO additionne les trades pris du jour dans le journal de Ronda. À la limite (−2 R par défaut, ou la perte max/jour de la propfirm si elle est plus stricte), il refuse le check-up jusqu'au lendemain (minuit, heure de La Réunion) et les réglages sont verrouillés. Il ne bloque pas MT5 et ne voit que les trades notés dans le journal.
+- **Test de solidité** (salle de backtest) : mélange 5 000 fois l'ordre des trades et compare la pire baisse à la perte max totale de la propfirm.
+- Limites réglables dans la salle de backtest, partie « Ton compte ». Tests : `node --test tests/risque.test.js`
+
 ## Salle d'analyse
 
 Bouton « Salle d'analyse » (ou adresse `#analyse`) : le check-up de 17h45 sur de vrais cours.
