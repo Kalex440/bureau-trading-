@@ -2252,17 +2252,37 @@ function blocVrai(a, dlg) {
     <p class="rp-note">${filtreNews ? `📰 Filtre news activé : ${vr.evites || 0} signal(aux) évité(s) car une annonce importante tombait 15 min avant ou après. ` : '📰 Filtre news désactivé (réglable dans le classement). '}Source : ${esc(sourceDe(a.paire))}, bougies de 15 min. Règle appliquée à la lettre : entrée à la clôture de la bougie du signal, et si le stop et l’objectif sont touchés dans la même bougie, on compte le stop. 1 R = ${R_DOLLARS} $ fictifs (1 % d’un compte de 10 000 $). Sans spread ni commission. Des résultats passés ne garantissent rien, et ce n’est pas un conseil financier.</p></div>`);
 }
 const ETAGE_NOM = ['01 · Forex', '02 · Indices et or', '03 · Crypto'];
+const pctSigne = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1).replace('.', ',')} %`;
+// Le bot fait-il mieux que d'acheter l'actif au début de la période et de le garder ? (1 R = 1 % du compte)
+function celluleAG(r) {
+  if (typeof r.achatGarde !== 'number') return '<td>—</td>';
+  const bot = r.stats.totalR, mieux = bot > r.achatGarde;
+  return `<td class="rp-m" title="Bot : ${pctSigne(bot)} · acheter-garder : ${pctSigne(r.achatGarde)}">${mieux ? '✅' : '❌'} ${pctSigne(bot)} <small>vs ${pctSigne(r.achatGarde)}</small></td>`;
+}
+// Labo OPR : la règle OPR de Kendji testée avec d'autres réglages sur les mêmes bougies de US30 et US100
+function laboHTML() {
+  if (!window.ANMoteur || !ANMoteur.labo) return '';
+  const blocs = ['US30', 'US100'].filter((n) => VRAIS.series[n] && VRAIS.series[n].length > 200).map((n) => {
+    const news = filtreNews && window.BotsRegles ? (t) => BotsRegles.enNews(n, t, VRAIS.cal) : null;
+    const lab = ANMoteur.labo(VRAIS.series[n], news), rang = lab.findIndex((v) => v.officielle) + 1;
+    const lignes = lab.map((v, i) => `<tr${v.officielle ? ' style="background:#fff7d6"' : ''}><td class="rp-m">${i + 1}</td><td>${esc(v.nom)}${v.officielle ? ' <b>(ta règle)</b>' : ''}</td><td class="rp-m">${v.n}</td><td class="rp-m">${pctFr(v.reussite)}</td><td class="rp-m ${v.totalR >= 0 ? 'rp-up' : 'rp-down'}">${rFr2(v.totalR)}</td><td class="rp-m">${v.facteurProfit === null ? '—' : v.facteurProfit.toFixed(2).replace('.', ',')}</td><td class="rp-m">${rFr2(-v.drawdownR)}</td></tr>`).join('');
+    return `<details${rang > 1 ? '' : ''}><summary><b>${n}</b> · ta règle est ${rang}<sup>e</sup> sur ${lab.length} variantes (${lab[0].seances} séances)</summary><div class="rp-tab"><table><thead><tr><th>#</th><th>Variante</th><th>Trades</th><th>Réussite</th><th>Total</th><th>Facteur de profit</th><th>Pire baisse</th></tr></thead><tbody>${lignes}</tbody></table></div></details>`;
+  });
+  if (!blocs.length) return '';
+  return `<div class="rp-alerte" id="laboOPR" style="border-left-color:#8b5cf6"><h3>🧪 Labo OPR</h3><p>Ta règle OPR rejouée avec d’autres réglages : rectangle de 15 min (bougie de 18h30) ou 30 min (18h30 + 18h45), TP2 à 1,5R, 2R ou 3R, avec ou sans filtre « tendance H1 dans le sens du trade ». TP1 reste à 1R avec la moitié fermée et le stop remis à l’entrée.</p>${blocs.join('')}<p class="rp-note">Mêmes bougies pour toutes les variantes, ${filtreNews ? 'filtre news compris' : 'sans filtre news'}. Peu de séances : un écart de quelques R peut être du hasard. Teste une variante dans la salle de backtest avant de changer ta règle. Pas un conseil financier.</p></div>`;
+}
 function ouvrirClassement() {
   const res = VRAIS.res ? Object.entries(VRAIS.res) : [];
   const lignes = res.sort((x, y) => y[1].stats.totalR - x[1].stats.totalR).map(([k, r], i) => { const [e, nom] = [+k.split(':')[0], k.slice(k.indexOf(':') + 1)], st = r.stats;
-    return `<tr><td class="rp-m">${i + 1}</td><td><b>${esc(nom)}</b>${r.strat.provisoire ? ' <small>(provisoire)</small>' : ''}<br><small>${esc(ETAGE_NOM[e])} · ${esc(r.strat.actif)}</small></td><td class="rp-m">${st.n}</td><td class="rp-m">${pctFr(st.reussite)}</td><td class="rp-m ${st.totalR >= 0 ? 'rp-up' : 'rp-down'}">${rFr2(st.totalR)}</td><td class="rp-m">${st.facteurProfit === null ? '—' : st.facteurProfit.toFixed(2).replace('.', ',')}</td><td class="rp-m">${rFr2(-st.drawdownR)}</td>${filtreNews ? `<td class="rp-m">${r.evites || 0}</td>` : ''}<td>${r.ouvert ? (r.ouvert.sens > 0 ? '🟢 achat' : '🔴 vente') : '—'}</td></tr>`; }).join('');
+    return `<tr><td class="rp-m">${i + 1}</td><td><b>${esc(nom)}</b>${r.strat.provisoire ? ' <small>(provisoire)</small>' : ''}<br><small>${esc(ETAGE_NOM[e])} · ${esc(r.strat.actif)}</small></td><td class="rp-m">${st.n}</td><td class="rp-m">${pctFr(st.reussite)}</td><td class="rp-m ${st.totalR >= 0 ? 'rp-up' : 'rp-down'}">${rFr2(st.totalR)}</td><td class="rp-m">${st.facteurProfit === null ? '—' : st.facteurProfit.toFixed(2).replace('.', ',')}</td><td class="rp-m">${rFr2(-st.drawdownR)}</td>${filtreNews ? `<td class="rp-m">${r.evites || 0}</td>` : ''}${celluleAG(r)}<td>${r.ouvert ? (r.ouvert.sens > 0 ? '🟢 achat' : '🔴 vente') : '—'}</td></tr>`; }).join('');
   const manque = Object.keys(SRC_BOTS).filter((n) => !VRAIS.series[n] || !VRAIS.series[n].length);
   const html = `<div class="rp-head"><div class="rp-in"><div class="rp-kick">Vraies règles · vrais cours · argent fictif</div><h2>🏆 Classement des bots</h2></div><button class="rp-x" type="button" aria-label="Fermer le classement">✕</button></div>
   <div class="rp-in rp-body">
     <div class="rp-alerte" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><button type="button" id="btNews" style="min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #1d3f8f;background:${filtreNews ? '#1d3f8f' : '#fff'};color:${filtreNews ? '#fff' : '#1d3f8f'};font:inherit;font-weight:700;cursor:pointer">📰 Filtre news : ${filtreNews ? 'activé' : 'désactivé'}</button><span>${filtreNews ? `Aucun bot n’ouvre de trade 15 min avant ou après une annonce à fort impact 🔴.${(() => { const c = VRAIS.cal && Calendrier.couverture(VRAIS.cal); return c ? ` Annonces réelles du calendrier Forex Factory à partir du ${new Date(c.debut * 1000).toLocaleDateString('fr-FR')}` : ' Calendrier réel pas encore chargé'; })()} ; avant, horaires types (8h30 et 10h00 à New York, décisions de la Fed, 10h00 à Francfort, 7h00 à Londres, 8h30 à Toronto, 8h50 à Tokyo). Touche le bouton pour comparer sans le filtre.` : 'Les bots prennent tous leurs signaux, même au moment des annonces. Touche le bouton pour réactiver le filtre.'}</span></div>
-    ${lignes ? `<div class="rp-tab"><table><thead><tr><th>#</th><th>Bot</th><th>Trades</th><th>Réussite</th><th>Total</th><th>Facteur de profit</th><th>Pire baisse</th>${filtreNews ? '<th title="Signaux non pris parce qu’une annonce importante tombait 15 min avant ou après">Évités (news)</th>' : ''}<th>En cours</th></tr></thead><tbody>${lignes}</tbody></table></div>` : `<p>${VRAIS.enCours ? 'Chargement des vrais cours en cours… (la première fois, environ 3 minutes pour rester dans la limite gratuite de Twelve Data)' : 'Pas encore de données.'}</p>`}
+    ${lignes ? `<div class="rp-tab"><table><thead><tr><th>#</th><th>Bot</th><th>Trades</th><th>Réussite</th><th>Total</th><th>Facteur de profit</th><th>Pire baisse</th>${filtreNews ? '<th title="Signaux non pris parce qu’une annonce importante tombait 15 min avant ou après">Évités (news)</th>' : ''}<th title="Le bot (1 R = 1 % du compte) comparé à : acheter l’actif au début de la période et le garder">vs acheter-garder</th><th>En cours</th></tr></thead><tbody>${lignes}</tbody></table></div>` : `<p>${VRAIS.enCours ? 'Chargement des vrais cours en cours… (la première fois, environ 3 minutes pour rester dans la limite gratuite de Twelve Data)' : 'Pas encore de données.'}</p>`}
+    ${laboHTML()}
     ${manque.length ? `<p class="rp-note">Pas encore de données pour : ${esc(manque.join(', '))}${!cleTD() && manque.some((n) => SRC_BOTS[n].td) ? ' · mets ta clé Twelve Data dans la salle d’analyse pour le forex, l’or et les indices' : ''}.</p>` : ''}
-    <p class="rp-note">Chaque bot applique sa règle écrite (touche un bot pour la lire) aux bougies de 15 min disponibles : environ 30 jours pour le forex, l’or et la crypto, plus pour les indices (suivis par les ETF DIA, QQQ et EWG aux heures de New York). 1 R = ${R_DOLLARS} $ fictifs. Sans spread ni commission : en réel, les résultats seraient un peu moins bons. Un petit nombre de trades ne prouve rien : il en faut au moins 30 pour commencer à juger. Ce n’est pas un conseil financier.</p>
+    <p class="rp-note">Chaque bot applique sa règle écrite (touche un bot pour la lire) aux bougies de 15 min disponibles : environ 30 jours pour le forex, l’or et la crypto, plus pour les indices (suivis par les ETF DIA, QQQ et EWG aux heures de New York). 1 R = ${R_DOLLARS} $ fictifs (1 % du compte). « vs acheter-garder » : ✅ si le bot a gagné plus que si tu avais simplement acheté l’actif au début de la période et attendu (sans effet de levier). Sans spread ni commission : en réel, les résultats seraient un peu moins bons. Un petit nombre de trades ne prouve rien : il en faut au moins 30 pour commencer à juger. Ce n’est pas un conseil financier.</p>
   </div>`;
   const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html; dlg.hidden = false; dlg.querySelector('.rp-x').onclick = () => { dlg.hidden = true; };
   dlg.querySelector('#btNews').onclick = basculerNews;
@@ -2271,7 +2291,7 @@ $('#classement-open').addEventListener('click', ouvrirClassement);
 // --- Calendrier économique (inspiré de Forex Factory et d'Investing.com) : news/calendrier.json, mis à jour chaque jour par GitHub
 VRAIS.cal = null; let calFort = true;
 async function chargerCalendrierEco() {
-  try { const r = await fetch(`news/calendrier.json?h=${Math.floor(Date.now() / 3.6e6)}`); if (r.ok) { VRAIS.cal = await r.json(); if (Object.keys(VRAIS.series).length) recalculerVrais(); } } catch (e) { /* hors ligne : horaires types */ }
+  try { const r = await fetch(`news/calendrier.json?h=${Math.floor(Date.now() / 3.6e6)}`); if (r.ok) { VRAIS.cal = await r.json(); window.CAL_ECO = VRAIS.cal; if (Object.keys(VRAIS.series).length) recalculerVrais(); } } catch (e) { /* hors ligne : horaires types */ }
 }
 chargerCalendrierEco();
 const heureRE = (t) => BTMoteur.texteHeure(BTMoteur.heureLocale(t).min);
@@ -2308,6 +2328,14 @@ $('#calendrier-open').addEventListener('click', ouvrirCalendrier);
 // Les actifs que Kendji trade vraiment : US30 et US100 (OPR), EUR/USD, USD/CAD, USD/JPY → annonces USD, EUR, CAD, JPY
 const ACTIFS_DEV = { USD: 'US30, US100, EUR/USD, USD/CAD et USD/JPY', EUR: 'EUR/USD', CAD: 'USD/CAD', JPY: 'USD/JPY' };
 const MES_DEVISES = Object.keys(ACTIFS_DEV);
+// Utilisé par la salle d'analyse (bouton « pourquoi ça bouge ? ») : pose une question à Ronda dans son chat
+window.demanderRonda = async (question, titre) => {
+  ouvrirAssistante('chat'); chatDire('m', esc(titre || question.slice(0, 80)));
+  const att = chatDire('a', 'Je regarde ça… 🔎');
+  const { data, erreur } = await appelerAssistante({ mode: 'question', question: question.slice(0, 1990) });
+  att.innerHTML = erreur || `${mdSimple(data.texte || 'Je n’ai pas réussi à répondre, redemande-moi.')}${restantTxt(data)}`;
+  chatFil.scrollTop = chatFil.scrollHeight;
+};
 async function expliquerAnnonces(liste) {
   liste = liste.filter((e) => MES_DEVISES.includes(e.dev));
   ouvrirAssistante('chat');
@@ -2346,12 +2374,12 @@ requestAnimationFrame(loop);
 }
 </script>
 <script src="backtest/donnees.js?v=20261213a"></script>
-<script src="backtest/moteur.js?v=20261213a"></script>
+<script src="backtest/moteur.js?v=20261227c"></script>
 <script src="backtest/risque.js?v=20261227a"></script>
 <script src="backtest/salle.js?v=20261227a"></script>
-<script src="backtest/checkup-moteur.js?v=20261213a"></script>
+<script src="backtest/checkup-moteur.js?v=20261227c"></script>
 <script src="news/calendrier.js?v=20261227a"></script>
-<script src="bots/strategies.js?v=20261227b"></script>
-<script src="backtest/checkup.js?v=20261213a"></script>
+<script src="bots/strategies.js?v=20261227c"></script>
+<script src="backtest/checkup.js?v=20261227c"></script>
 </body>
 </html>

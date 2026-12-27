@@ -39,12 +39,12 @@
 
   // Ouvre une position au prix de clôture de la bougie visible.
   // gestion 'opr' : TP1 à 1R (moitié fermée, stop remonté à l'entrée), TP2 à 2R. gestion 'libre' : un seul objectif à objectifR.
-  function ouvrir({ sens, entree, stop, gestion = 'opr', objectifR = 2, i, t }) {
+  function ouvrir({ sens, entree, stop, gestion = 'opr', objectifR = 2, tp2R = 2, i, t }) {
     const risque = (entree - stop) * sens;
     if (!(risque > 0)) return { erreur: sens > 0 ? 'Pour un achat, le stop doit être sous le prix d’entrée.' : 'Pour une vente, le stop doit être au-dessus du prix d’entrée.' };
     const niv = (r) => entree + sens * r * risque;
     return { sens, entree, stopInitial: stop, stop, risque, gestion, i, t,
-      objectifs: gestion === 'opr' ? [{ r: 1, prix: niv(1), part: 0.5 }, { r: 2, prix: niv(2), part: 0.5 }] : [{ r: objectifR, prix: niv(objectifR), part: 1 }],
+      objectifs: gestion === 'opr' ? [{ r: 1, prix: niv(1), part: 0.5 }, { r: tp2R, prix: niv(tp2R), part: 0.5 }] : [{ r: objectifR, prix: niv(objectifR), part: 1 }],
       restant: 1, resultatR: 0, evenements: [] };
   }
 

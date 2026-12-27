@@ -13,7 +13,7 @@ test('étapes OPR envoyées une seule fois chacune', () => {
   const bars = [...avant, b(0, 100, 110, 100, 105), b(1, 105, 114, 104, 113), b(2, 113, 115, 109, 112)];
   const ev = evenementsOPR(US30, bars, '2026-12-01', new Set());
   assert.deepEqual(ev.map((e) => e.cle.split(':').slice(2).join(':')), ['rect', 'cassure:1', 'signal']);
-  assert.match(ev[2].texte, /d’ACHAT/); assert.match(ev[2].texte, /Stop 109,00/); assert.match(ev[2].texte, /Pas un conseil financier/);
+  assert.match(ev[2].texte, /achat/i); assert.match(ev[2].texte, /Stop 109,00/); assert.match(ev[2].texte, /Pas un conseil financier/);
   // deuxième passage : rien de nouveau
   assert.equal(evenementsOPR(US30, bars, '2026-12-01', new Set(ev.map((e) => e.cle))).length, 0);
 });

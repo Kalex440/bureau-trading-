@@ -23,7 +23,11 @@ const pct = (x) => `${x >= 0 ? '+' : '−'}${nb(Math.abs(x) * 100, 2)} %`;
 const fleche = (t) => (t.sens > 0 ? '↗' : t.sens < 0 ? '↘' : '→');
 
 // Événements nouveaux pour un actif OPR, à partir de ses bougies du jour. `deja` = clés déjà envoyées.
-function evenementsOPR(a, bars, date, deja) {
+// Annonce 🔴 proche (15 min avant/après) sur les devises de l'actif, ou null
+function newsProche(cal, cle) { return (t) => { const e = cal ? CAL.annonceProche(cal, cle, t, 15, 3) : null; return e ? `${e.dev} ${e.titre}` : null; }; }
+// Scanner B : la règle OPR en liste ✅/❌
+function texteChecklist(ck) { return ck.items.map((i) => `${i.ok === true ? '✅' : i.ok === false ? '❌' : '⏳'} ${i.label}${i.ok !== true && i.detail ? ` (${i.detail})` : ''}`).join('\n'); }
+function evenementsOPR(a, bars, date, deja, cal) {
   const o = A.opr(bars, date), conf = A.confluence(bars), out = [], d = a.dec;
   const ajoute = (cle, texte) => { const k = `${date}:${a.cle}:${cle}`; if (!deja.has(k)) out.push({ cle: k, texte }); };
   if (!o.rect) return out;
@@ -33,12 +37,14 @@ function evenementsOPR(a, bars, date, deja) {
   if (o.signal) {
     const s = o.signal, v = A.verdict({ conf, oprRes: { ...o, signal: { ...s, termine: false } } });
     const rel = (p) => pct((p - s.entree) / s.entree);
+    const ck = A.checklistOPR(bars, date, { news: cal ? newsProche(cal, a.cle) : null, conf });
     ajoute('signal', [
-      `${v.niveau === 'vert' ? '🟢' : '🟠'} <b>${a.nom}</b> · signal ${s.sens > 0 ? 'd’ACHAT' : 'de VENTE'} selon tes règles OPR (${s.heure})`,
+      ck.valide ? `✅ <b>SETUP VALIDE (${ck.score}/${ck.total})</b> · <b>${a.nom}</b> · ${s.sens > 0 ? 'ACHAT' : 'VENTE'} selon tes règles OPR (${s.heure})`
+        : `⚠️ <b>${a.nom}</b> · signal ${s.sens > 0 ? 'd’achat' : 'de vente'} INCOMPLET (${ck.score}/${ck.total}) à ${s.heure} : tes règles disent de passer`,
+      texteChecklist(ck),
       `Entrée ${nb(s.entree, d)} · Stop ${nb(s.stop, d)} (${rel(s.stop)})`,
       `TP1 1R ${nb(s.tp1, d)} (${rel(s.tp1)}) · TP2 2R ${nb(s.tp2, d)} (${rel(s.tp2)})`,
       `Prix de l’${a.suivi} : reporte les écarts en % sur ton MT5.`,
-      v.niveau === 'vert' ? '✅ Dans le sens de la tendance H1.' : '⚠️ Contre la tendance H1 ou H4 : prudence.',
       'Vérifie sur ton MT5 avant d’agir. Pas un conseil financier.',
     ].join('\n'));
     s.suite.forEach((e) => ajoute(`suite:${e.type}`, `${e.type.startsWith('objectif') ? '🎯' : '🛑'} <b>${a.nom}</b> · ${e.type} touché à ${e.heure} (${e.r >= 0 ? '+' : ''}${nb(e.r, 2)} R).`));
@@ -61,9 +67,9 @@ function resumeCheckup(donnees, date, cal) {
   for (const a of ACTIFS) {
     const d = donnees[a.cle];
     if (!d || d.erreur) { lignes.push(`• ${a.nom} : ${d ? d.erreur : 'non chargé'}`); continue; }
-    const c = A.confluence(d.bars), ve = A.veille(d.bars), vol = A.atr(d.bars);
-    lignes.push(`• <b>${a.nom}</b> H4 ${fleche(c.H4)} H1 ${fleche(c.H1)} M15 ${fleche(c.M15)}${c.alignees ? ` · confluence ${c.dir > 0 ? 'haussière' : 'baissière'} 3/3` : ''}`
-      + `${ve ? ` · hier ${nb(ve.bas, a.dec)}–${nb(ve.haut, a.dec)}` : ''}${vol && vol.ratio > 1.3 ? ' · volatilité forte' : ''}`);
+    const c = A.confluence(d.bars), ve = A.veille(d.bars), sc = A.scanner(d.bars);
+    lignes.push(`• <b>${a.nom}</b> ${sc && sc.ecart != null ? `${pct(sc.ecart)} depuis hier · ` : ''}H4 ${fleche(c.H4)} H1 ${fleche(c.H1)} M15 ${fleche(c.M15)}${c.alignees ? ` · confluence ${c.dir > 0 ? 'haussière' : 'baissière'} 3/3` : ''}`
+      + `${ve ? ` · hier ${nb(ve.bas, a.dec)}–${nb(ve.haut, a.dec)}` : ''}${sc && sc.position ? ` · ${sc.position}` : ''}${sc && sc.volatilite > 1.3 ? ' · volatilité forte' : sc && sc.volatilite && sc.volatilite < 0.7 ? ' · marché calme' : ''}`);
   }
   lignes.push(...agendaSoir(cal, Math.floor(Date.now() / 1000)));
   lignes.push('Bougie de référence à 18h30, rectangle tracé à 18h45. Évite d’entrer 15 min avant et après une annonce 🔴.');
@@ -89,6 +95,11 @@ async function chargerActif(a, cle) {
   const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(a.symbole)}&interval=15min&outputsize=900&timezone=UTC&apikey=${encodeURIComponent(cle)}`;
   try { return { bars: A.lireTwelveData(await (await fetch(url)).json()) }; } catch (e) { return { erreur: e.message.slice(0, 120) }; }
 }
+// Bougies journalières (jusqu'à 20 ans) pour les niveaux clés : plus haut 52 semaines et plus haut historique
+async function chargerJours(a, cle) {
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(a.symbole)}&interval=1day&outputsize=5000&timezone=UTC&apikey=${encodeURIComponent(cle)}`;
+  try { return A.lireTwelveData(await (await fetch(url)).json()); } catch { return null; }
+}
 
 async function envoyer(texte) {
   const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_TOKEN}/sendMessage`, {
@@ -111,14 +122,14 @@ async function envoyerPhoto(fabriquerSvg, legende) {
 }
 
 // Regroupe les nouveaux événements d'un actif dans un seul message : le graphique du moment + les textes en légende
-function messagesOPR(a, bars, date, evts) {
+function messagesOPR(a, bars, date, evts, jours) {
   if (!evts.length) return [];
   const msgs = [], legende = [];
   for (const e of evts) {
     if ([...legende, e.texte].join('\n\n').length > 1000 && legende.length) { msgs.push({ cles: [], texte: legende.join('\n\n') }); legende.length = 0; }
     legende.push(e.texte);
   }
-  msgs.push({ cles: [], texte: legende.join('\n\n'), image: () => G.svgOPR(a, bars, date) });
+  msgs.push({ cles: [], texte: legende.join('\n\n'), image: () => G.svgOPR(a, bars, date, undefined, jours) });
   msgs[msgs.length - 1].cles = evts.map((e) => e.cle);
   return msgs;
 }
@@ -136,6 +147,7 @@ async function principal() {
 
   const donnees = {};
   for (const [i, a] of ACTIFS.entries()) { donnees[a.cle] = await chargerActif(a, process.env.TWELVE_DATA_KEY); if (i < ACTIFS.length - 1) await new Promise((r) => setTimeout(r, 1500)); }
+  for (const a of ACTIFS.filter((x) => x.opr)) { await new Promise((r) => setTimeout(r, 1500)); donnees[a.cle].jours = await chargerJours(a, process.env.TWELVE_DATA_KEY); }
 
   const cal = await chargerCalendrier();
   const messages = [];
@@ -144,10 +156,10 @@ async function principal() {
   for (const a of ACTIFS.filter((x) => x.opr)) {
     const d = donnees[a.cle]; if (!d.bars || !d.bars.length) continue;
     const ouvert = M.heureLocale(d.bars[d.bars.length - 1][0]).date === date; // marché déjà ouvert aujourd'hui ?
-    const msgs = ouvert ? messagesOPR(a, d.bars, date, evenementsOPR(a, d.bars, date, deja)) : [];
+    const msgs = ouvert ? messagesOPR(a, d.bars, date, evenementsOPR(a, d.bars, date, deja, cal), d.jours) : [];
     if (test && !msgs.length) { // aperçu : graphique de la dernière séance disponible
       const derniere = M.seances(d.bars).pop();
-      if (derniere) messages.push({ cles: [], texte: `🖼 <b>${a.nom}</b> · aperçu du graphique OPR (séance du ${derniere.split('-').reverse().join('/')}).`, image: () => G.svgOPR(a, d.bars, derniere) });
+      if (derniere) messages.push({ cles: [], texte: `🖼 <b>${a.nom}</b> · aperçu du graphique OPR (séance du ${derniere.split('-').reverse().join('/')}).`, image: () => G.svgOPR(a, d.bars, derniere, undefined, d.jours) });
     }
     messages.push(...msgs);
   }
@@ -158,4 +170,4 @@ async function principal() {
 }
 
 if (require.main === module) principal().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { evenementsOPR, messagesOPR, resumeCheckup, agendaSoir, alertesNews, ACTIFS, principal };
+module.exports = { texteChecklist, newsProche, evenementsOPR, messagesOPR, resumeCheckup, agendaSoir, alertesNews, ACTIFS, principal };

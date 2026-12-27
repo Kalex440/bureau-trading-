@@ -16,7 +16,7 @@ const pastille = (x, y, w, h, fond, s, coul = C.blanc, taille = 15) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${fond}"/>${txt(x + w / 2, y + h / 2 + taille * 0.36, s, { taille, coul, gras: true, ancre: 'middle' })}`;
 
 // --- Graphique OPR d'un actif pour la journée `date`
-function svgOPR(a, bars, date, o = A.opr(bars, date)) {
+function svgOPR(a, bars, date, o = A.opr(bars, date), jours = null) {
   const W = 1200, H = 760, gx = 30, dx = W - 120, gy = 130, dy = H - 95;
   // fenêtre : de 17h00 (heure de La Réunion) à la dernière bougie du jour, 44 bougies au plus
   let debut = bars.findIndex((b) => { const l = M.heureLocale(b[0]); return l.date === date && l.min >= 17 * 60; });
@@ -28,8 +28,14 @@ function svgOPR(a, bars, date, o = A.opr(bars, date)) {
   const s = o.signal, niveaux = [];
   if (o.rect) niveaux.push(o.rect.haut, o.rect.bas);
   if (s) niveaux.push(s.stop, s.tp2, s.entree);
+  // niveaux clés (veille, avant-séance, 52 semaines, plus haut historique) calculés comme le jour `date`
+  const jusque = bars.filter((b) => M.heureLocale(b[0]).date <= date);
+  const cles = A.niveauxCles(jusque, jours ? jours.filter((b) => M.heureLocale(b[0]).date < date) : null);
+  niveaux.push(...cles.filter((n) => n.type !== 'long').map((n) => n.prix));
   let lo = Math.min(...vue.map((b) => b[3]), ...niveaux), hi = Math.max(...vue.map((b) => b[2]), ...niveaux);
   const marge = (hi - lo || hi * 0.002) * 0.1; lo -= marge; hi += marge;
+  const clesVues = cles.filter((n) => n.type !== 'long' || (n.prix >= lo && n.prix <= hi + (hi - lo) * 0.15));
+  if (clesVues.some((n) => n.prix > hi)) hi = Math.max(...clesVues.map((n) => n.prix)) + marge * 0.5;
   const pas = (dx - gx) / n, X = (i) => gx + (i - debut + 0.5) * pas, Y = (p) => gy + ((hi - p) / (hi - lo)) * (dy - gy);
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `<rect width="${W}" height="${H}" fill="${C.fond}"/>`];
 
@@ -59,6 +65,15 @@ function svgOPR(a, bars, date, o = A.opr(bars, date)) {
     out.push(`<rect x="${x0}" y="${Y(o.rect.haut)}" width="${dx - x0}" height="${Math.max(2, Y(o.rect.bas) - Y(o.rect.haut))}" fill="${C.rect}" fill-opacity="0.16" stroke="${C.rect}" stroke-opacity="0.7" stroke-dasharray="6 4"/>`);
     out.push(txt(x0 + 6, Y(o.rect.haut) - 8, `Rectangle 18h30 · ${nb(o.rect.bas, a.dec)} – ${nb(o.rect.haut, a.dec)}`, { taille: 14, coul: '#93c5fd', gras: true }));
   }
+
+  // niveaux clés : traits pointillés avec leur nom à droite
+  const COUL_NIV = { veille: '#c084fc', avant: '#22d3ee', long: C.or };
+  let dernierY = -99;
+  clesVues.slice().sort((p, q) => q.prix - p.prix).forEach((n) => {
+    const y = Y(n.prix), yt = Math.max(y + 4, dernierY + 15); dernierY = yt;
+    out.push(`<line x1="${gx}" y1="${y}" x2="${dx}" y2="${y}" stroke="${COUL_NIV[n.type]}" stroke-width="1.4" stroke-dasharray="3 5" stroke-opacity="0.85"/>`);
+    out.push(txt(gx + 4, yt - 6, `${n.nom} ${nb(n.prix, a.dec)}`, { taille: 12, coul: COUL_NIV[n.type] }));
+  });
 
   // bougies
   vue.forEach((b, k) => {

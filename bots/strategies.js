@@ -336,7 +336,7 @@
     for (const [cle, strat] of Object.entries(BOTS)) {
       const b = series[strat.actif]; if (!b || b.length < 80) continue;
       const r = simuler(b, strat, ctxAutres, opts);
-      out[cle] = { strat, ...r, stats: BT.statistiques(r.trades), debut: b[0][0], fin: b[b.length - 1][0] + 900 };
+      out[cle] = { strat, ...r, stats: BT.statistiques(r.trades), debut: b[0][0], fin: b[b.length - 1][0] + 900, achatGarde: (b[b.length - 1][4] / b[0][1] - 1) * 100 }; // % gagné en achetant au début et en gardant
     }
     return out;
   }

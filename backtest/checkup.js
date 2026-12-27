@@ -59,6 +59,17 @@
 .up{color:var(--up)}.down{color:var(--down)}.neutre{color:#c9ccd8}
 .an-bloc{font-size:13px;border-top:1px solid var(--line);padding-top:9px}
 .an-bloc b.t{display:block;font-size:11px;letter-spacing:.08em;color:var(--dim);margin-bottom:4px;font-weight:600}
+.an-check{list-style:none;margin:6px 0 0;padding:0;font-size:13px;display:grid;gap:3px}
+.an-check small{color:var(--dim)}
+.an-valide{margin-top:8px;padding:6px 10px;border-radius:8px;font-weight:800;font-size:13px}
+.an-valide.oui{background:rgba(61,220,132,.15);color:#3ddc84}.an-valide.non{background:rgba(255,184,0,.12);color:#ffb800}
+.an-scan{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 14px}
+.an-scan th,.an-scan td{padding:6px 8px;border-bottom:1px solid #2a2d38;text-align:left;white-space:nowrap}
+.an-scan th{color:var(--dim);font-weight:600}
+.an-scanbox{overflow-x:auto;background:#15171e;border:1px solid #2a2d38;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.an-ronda{margin-top:8px;background:#1d1f27;color:var(--ink);border:1px solid var(--neon);border-radius:10px;min-height:40px;padding:0 12px;font:inherit;font-weight:700;cursor:pointer}
+.an-labo{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+.an-labo td{padding:3px 4px;border-bottom:1px solid #2a2d38}
 .an-niveaux{display:grid;grid-template-columns:auto 1fr auto;gap:3px 12px;margin-top:6px;font-size:13px}
 .an-niveaux span:nth-child(3n+3){color:var(--dim)}
 .an-mt5{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--dim)}
@@ -94,6 +105,7 @@
     <p class="an-note">Pas encore de clé ? Crée un compte gratuit sur <a href="https://twelvedata.com" target="_blank" rel="noopener" style="color:var(--neon)">twelvedata.com</a>, puis copie la clé de ton tableau de bord. Sans clé, la salle tourne en <b>mode démo</b> sur la dernière séance de l’historique (US30 et US100).</p>
     <p class="an-msg" id="anMsg" aria-live="polite"></p>
   </section>
+  <div id="anScanner"></div>
   <div class="an-grille" id="anFiches"></div>
   <p class="an-note" style="margin-top:14px">Ce que la salle calcule : tendance par unité de temps (clôture au-dessus ou en dessous des moyennes mobiles exponentielles 20 et 50), rectangle OPR de la bougie de 18h30, cassure par clôture, plan B, pullback avec bougie de rejet, stop derrière cette bougie, TP1 à 1R et TP2 à 2R. Les indices sont suivis par les ETF DIA et QQQ (heures de la bourse de New York) : tape le prix de ton MT5 dans chaque fiche pour convertir les niveaux. Pense aussi au <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener" style="color:var(--neon)">calendrier économique</a> avant une annonce. La salle te dit ce que disent tes règles : la décision et le risque restent les tiens. Ce n’est pas un conseil financier.</p>
 </div>`;
@@ -130,6 +142,10 @@
             const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(a.symbole)}&interval=15min&outputsize=1500&timezone=UTC&apikey=${encodeURIComponent(cle)}`;
             const rep = await fetch(url); const json = await rep.json();
             etat.donnees[a.cle] = { bars: A.lireTwelveData(json), dec: a.dec, source: a.source };
+            if (a.opr) { // bougies journalières pour le plus haut 52 semaines et le plus haut historique (1 crédit de plus)
+              await new Promise((r) => setTimeout(r, 400));
+              try { etat.donnees[a.cle].jours = A.lireTwelveData(await (await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(a.symbole)}&interval=1day&outputsize=5000&timezone=UTC&apikey=${encodeURIComponent(cle)}`)).json()); } catch { /* niveaux longs indisponibles */ }
+            }
           } catch (e) { etat.donnees[a.cle] = { erreur: traduire(e.message) }; }
           if (i < choisis.length) await new Promise((r) => setTimeout(r, 400));
         }
@@ -153,7 +169,36 @@
     const journal = lire(CLE_JOURNAL, []);
     const fiches = ACTIFS.filter((a) => etat.donnees[a.cle]).map((a) => fiche(a, etat.donnees[a.cle], valeurR, journal));
     $('#anFiches').innerHTML = fiches.map((f) => f.html).join('') || '<p class="an-note">Coche au moins un actif dans les réglages.</p>';
+    $('#anScanner').innerHTML = scannerA();
     fiches.forEach((f) => f.apres && f.apres());
+  }
+
+  // ---------- Scanner A : avant la séance, ce qui a bougé depuis hier ----------
+  const pctFr = (x) => (x === null || x === undefined ? '—' : `${x >= 0 ? '+' : '−'}${nb(Math.abs(x) * 100, 2)} %`);
+  const flecheTxt = (t) => (t.sens > 0 ? '↗' : t.sens < 0 ? '↘' : '→');
+  function donneesScanner() {
+    return ACTIFS.filter((a) => etat.donnees[a.cle] && etat.donnees[a.cle].bars).map((a) => ({ a, sc: A.scanner(etat.donnees[a.cle].bars) })).filter((x) => x.sc);
+  }
+  function scannerA() {
+    const l = donneesScanner(); if (!l.length) return '';
+    return `<div class="an-scanbox"><b class="t">🔎 SCANNER AVANT-SÉANCE</b> <small style="color:var(--dim)">idéal vers 18h00, avant la bougie de 18h30</small>
+      <table class="an-scan"><thead><tr><th>Actif</th><th>Depuis hier</th><th>Prix / hier</th><th>Volatilité</th><th>H4 H1 M15</th></tr></thead><tbody>
+      ${l.map(({ a, sc }) => `<tr><td><b>${esc(a.cle)}</b></td><td class="${sc.ecart >= 0 ? 'up' : 'down'}">${pctFr(sc.ecart)}</td><td>${esc(sc.position || '—')}</td><td>${sc.volatilite ? (sc.volatilite > 1.3 ? '<b class="down">forte</b>' : sc.volatilite < 0.7 ? 'calme' : 'normale') + ` (${nb(sc.volatilite, 1)}×)` : '—'}</td><td>${flecheTxt(sc.conf.H4)} ${flecheTxt(sc.conf.H1)} ${flecheTxt(sc.conf.M15)}</td></tr>`).join('')}
+      </tbody></table>
+      <button class="an-ronda" type="button" id="anPourquoi">🧸 Ronda, pourquoi ça bouge ?</button></div>`;
+  }
+  function demanderPourquoi() {
+    const l = donneesScanner(); if (!l.length || !window.demanderRonda) return;
+    fermer(); // le chat de Ronda s'ouvre dans le bureau
+    const lignes = l.map(({ a, sc }) => `- ${a.cle} : ${pctFr(sc.ecart)} depuis la clôture d'hier, ${sc.position || ''}, volatilité ${sc.volatilite ? nb(sc.volatilite, 1) + '× la normale' : 'inconnue'}, tendances H4 ${sc.conf.H4.mot}, H1 ${sc.conf.H1.mot}`).join('\n');
+    window.demanderRonda(`Avant ma séance (OPR à 18h30, heure de La Réunion), voici mon scanner :\n${lignes}\nEn 2 phrases par actif, explique simplement ce qui peut faire bouger chacun aujourd'hui (annonces du calendrier, dollar, actualité générale que tu connais), en restant prudente si tu n'es pas sûre. Termine par une phrase sur l'actif le plus « agité » à surveiller. Pas de conseil d'achat ou de vente.`, 'Pourquoi mes actifs bougent aujourd’hui ? 🔎');
+  }
+  salle.addEventListener('click', (e) => { if (e.target.closest('#anPourquoi')) demanderPourquoi(); });
+
+  function newsSite(cle) {
+    const C = window.Calendrier, cal = window.CAL_ECO;
+    if (!C || !cal) return null;
+    return (t) => { const ev = C.annonceProche(cal, cle, t, 15, 3); return ev ? `${ev.dev} ${ev.titre}` : null; };
   }
 
   function fiche(a, d, valeurR, journal) {
@@ -162,6 +207,7 @@
     const date = M.heureLocale(der[0]).date, conf = A.confluence(bars);
     const o = a.opr ? A.opr(bars, date) : null, v = A.verdict({ conf, oprRes: o });
     const vol = A.atr(bars), ve = A.veille(bars);
+    const jours = d.jours || (etat.demo ? A.regrouper(bars, 1440) : null), cles = A.niveauxCles(bars, jours);
     const ratio = reg.mt5[a.cle] > 0 ? reg.mt5[a.cle] / der[4] : null;
     const conv = (p) => (ratio ? ` <span class="mono" style="color:var(--dim)">≈ ${nb(p * ratio, 1)} MT5</span>` : '');
     const fleche = (t) => `<span class="${t.sens > 0 ? 'up' : t.sens < 0 ? 'down' : 'neutre'}">${t.sens > 0 ? '↗' : t.sens < 0 ? '↘' : '→'} ${esc(t.mot)}</span>`;
@@ -177,12 +223,18 @@
           <span class="up">TP1 1R</span><span class="mono">${px(s.tp1)}${conv(s.tp1)}</span><span>moitié, stop à l’entrée</span>
           <span class="up">TP2 2R</span><span class="mono">${px(s.tp2)}${conv(s.tp2)}</span><span>le reste</span></div>
           <p class="an-note">${ratio || etat.demo ? `Pour risquer ${nb(valeurR, 0)} $ sur ${nb(s.risque * (ratio || 1), ratio ? 1 : dec)} points de stop : ${nb(valeurR / (s.risque * (ratio || 1)), 2)} $ par point.` : 'Tape ton prix MT5 ci-dessous pour avoir les niveaux et la mise par point sur ton compte.'}${s.suite.length ? ` Depuis : ${s.suite.map((e) => `${esc(e.type)} à ${e.heure} (${rFr(e.r)})`).join(', ')}.` : ''}${!s.termine ? ` En cours : ${rFr(s.latentR)}.` : ''}</p>` : ''}
+        ${a.opr ? (() => { const ck = A.checklistOPR(bars, date, { news: newsSite(a.cle), conf }); return `<ul class="an-check" aria-label="Checklist OPR">${ck.items.map((i) => `<li>${i.ok === true ? '✅' : i.ok === false ? '❌' : '⏳'} ${esc(i.label)}${i.ok !== true && i.detail ? ` <small>(${esc(i.detail)})</small>` : ''}</li>`).join('')}</ul>
+          ${ck.signal ? `<div class="an-valide ${ck.valide ? 'oui' : 'non'}">${ck.valide ? `✅ SETUP VALIDE (${ck.score}/${ck.total})` : `⚠️ Setup incomplet (${ck.score}/${ck.total}) : tes règles disent de passer`}</div>` : ''}`; })() : ''}
         ${a.opr ? `<label class="an-mt5">Prix ${esc(a.cle)} sur ton MT5 maintenant <input type="number" step="0.1" data-mt5="${a.cle}" value="${reg.mt5[a.cle] || ''}" placeholder="ex. ${a.cle === 'US30' ? '49702' : '26398'}"></label>` : ''}
       </div>`;
     }
+    const lab = a.opr ? A.labo(bars) : null, rangOff = lab ? lab.findIndex((v) => v.officielle) + 1 : 0;
     const auto = a.opr ? A.oprHistorique(bars) : null, perso = A.backtestActif(journal, a.cle);
     const blocBT = `<div class="an-bloc"><b class="t">FIABILITÉ</b>
       ${auto ? `Tes règles OPR appliquées à la lettre sur les ${auto.seances} dernières séances : <b>${auto.n}</b> trade(s), ${auto.reussite === null ? '—' : Math.round(auto.reussite * 100) + ' % gagnants'}, total <b class="${auto.totalR >= 0 ? 'up' : 'down'}">${rFr(auto.totalR)}</b>, pire baisse −${nb(auto.drawdownR, 1)} R.<br>` : ''}
+      ${lab ? `<details style="margin:6px 0"><summary>🧪 Labo OPR : ta règle est ${rangOff}<sup>e</sup> sur ${lab.length} variantes</summary>
+        <table class="an-labo">${lab.slice(0, 5).concat(rangOff > 5 ? [lab[rangOff - 1]] : []).map((v) => `<tr${v.officielle ? ' style="color:var(--neon)"' : ''}><td>${lab.indexOf(v) + 1}.</td><td>${esc(v.nom)}${v.officielle ? ' (ta règle)' : ''}</td><td>${v.n} tr.</td><td>${v.reussite === null ? '—' : Math.round(v.reussite * 100) + ' %'}</td><td class="${v.totalR >= 0 ? 'up' : 'down'}">${rFr(v.totalR)}</td></tr>`).join('')}</table>
+        <p class="an-note">Même période, mêmes bougies. Peu de séances : un classement peut changer vite, ne change pas ta règle sur un seul test.</p></details>` : ''}
       ${perso.n ? `Ton journal de la salle de backtest : ${perso.n} trade(s), ${Math.round(perso.reussite * 100)} % gagnants, total <b class="${perso.totalR >= 0 ? 'up' : 'down'}">${rFr(perso.totalR)}</b>.` : `Pas encore de trade de backtest sur ${esc(a.cle)} dans ton journal.`}
     </div>`;
     const html = `<article class="an-fiche" aria-label="${esc(a.nom)}">
@@ -193,14 +245,15 @@
       ${blocOPR}
       <div class="an-bloc"><b class="t">REPÈRES</b>
         ${ve ? `Hier : plus haut <span class="mono">${px(ve.haut)}</span>, plus bas <span class="mono">${px(ve.bas)}</span>. ` : ''}
+        ${cles.filter((n) => n.type !== 'veille').length ? `<div class="an-niveaux">${cles.filter((n) => n.type !== 'veille').map((n) => `<span>${esc(n.nom)}</span><span class="mono">${px(n.prix)}</span><span>${n.prix >= der[4] ? `à ${pctFr(n.prix / der[4] - 1)}` : `à ${pctFr(n.prix / der[4] - 1)}`}</span>`).join('')}</div>` : ''}
         ${vol ? `Volatilité ${vol.ratio > 1.3 ? '<b class="down">forte</b>' : vol.ratio < 0.7 ? '<b>faible</b>' : 'normale'} (${nb(vol.ratio, 1)} × la moyenne récente).` : ''}
       </div>
       ${blocBT}
     </article>`;
-    return { html, apres: () => mini(salle.querySelector('#' + id), bars, o, dec) };
+    return { html, apres: () => mini(salle.querySelector('#' + id), bars, o, dec, cles) };
   }
 
-  function mini(cv, bars, o, dec) {
+  function mini(cv, bars, o, dec, cles = []) {
     if (!cv) return; const dpr = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
     cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const vis = bars.slice(-36), droite = 62, larg = W - droite, pas = larg / vis.length;
@@ -216,6 +269,9 @@
     }
     vis.forEach(([, op, h, l, c], k) => { const col = c >= op ? '#3ddc84' : '#ff4d5e'; g.strokeStyle = col; g.beginPath(); g.moveTo(x(k), y(h)); g.lineTo(x(k), y(l)); g.stroke(); g.fillStyle = col; g.fillRect(x(k) - pas * 0.35, y(Math.max(op, c)), pas * 0.7, Math.max(1, Math.abs(y(op) - y(c)))); });
     if (o?.signal) [[o.signal.entree, '#eceef4'], [o.signal.stop, '#ff4d5e'], [o.signal.tp1, '#3ddc84'], [o.signal.tp2, '#3ddc84']].forEach(([p, col]) => { g.strokeStyle = col; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, y(p)); g.lineTo(larg, y(p)); g.stroke(); g.setLineDash([]); });
+    // niveaux clés visibles : veille (violet), avant-séance (cyan), 52 semaines / historique (or)
+    const COUL = { veille: '#c084fc', avant: '#22d3ee', long: '#fbbf24' };
+    let yl = -99; cles.filter((n) => n.prix <= hi && n.prix >= lo).sort((p, q) => q.prix - p.prix).forEach((n) => { g.strokeStyle = COUL[n.type]; g.globalAlpha = 0.8; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(0, y(n.prix)); g.lineTo(larg, y(n.prix)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; g.fillStyle = COUL[n.type]; yl = Math.max(y(n.prix) - 6, yl + 11); g.fillText(n.nom.replace('Plus haut', 'PH').replace('Plus bas', 'PB'), 4 + (yl > y(n.prix) + 2 ? 90 : 0), yl); });
     g.fillStyle = '#8e92a3'; [hi - m, lo + m].forEach((p) => g.fillText(nb(p, dec), larg + 4, y(p)));
     vis.forEach((b, k) => { const l = M.heureLocale(b[0]); if (l.min % 120 === 0) g.fillText(M.texteHeure(l.min), x(k) - 12, H - 7); });
   }

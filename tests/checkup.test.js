@@ -89,3 +89,24 @@ test('backtest automatique des règles OPR sur l’historique', () => {
   assert.ok(h.seances >= 15 && h.n > 5 && h.n <= h.seances);
   assert.equal(h.trades.reduce((s, t) => s + t.r, 0).toFixed(6), h.totalR.toFixed(6));
 });
+
+test('labo, checklist OPR, scanner et niveaux clés', () => {
+  const A = require('../backtest/checkup-moteur.js'), M = require('../backtest/moteur.js');
+  // séances synthétiques : bougies 15 min sur 12 jours
+  const bars = []; let p = 500, t = Date.parse('2026-12-01T00:00:00Z') / 1000, x = 11;
+  const rnd = () => { x = (x * 16807) % 2147483647; return x / 2147483647 - .5; };
+  for (let k = 0; k < 96 * 12; k++) { const o = p; p = p * (1 + rnd() * .004); bars.push([t, o, Math.max(o, p) * 1.0008, Math.min(o, p) * .9992, p]); t += 900; }
+  const lab = A.labo(bars);
+  assert.equal(lab.length, 12); assert.equal(lab.filter((v) => v.officielle).length, 1);
+  for (let k = 1; k < lab.length; k++) assert.ok(lab[k - 1].totalR >= lab[k].totalR);
+  const off = lab.find((v) => v.officielle), base = A.oprHistorique(bars);
+  assert.equal(off.n, base.n); assert.equal(off.totalR, base.totalR); // la variante officielle = ta règle actuelle
+  const d = M.seances(bars)[3], ck = A.checklistOPR(bars, d, { news: () => null });
+  assert.equal(ck.items.length, 7); assert.equal(ck.valide, ck.items.every((i) => i.ok === true));
+  const ck2 = A.checklistOPR(bars, d, { news: () => 'USD NFP' });
+  assert.equal(ck2.valide, false);
+  const sc = A.scanner(bars);
+  assert.ok(sc && typeof sc.ecart === 'number' && sc.veille && sc.position);
+  const jours = A.regrouper(bars, 1440), nv = A.niveauxCles(bars, jours);
+  assert.ok(nv.some((n) => n.nom === 'Plus haut d’hier') && nv.some((n) => n.nom === 'Plus haut historique'));
+});
