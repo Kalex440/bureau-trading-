@@ -89,3 +89,16 @@ test('filtre news : aucun trade n’entre pendant une annonce, et les signaux é
   for (const k of Object.keys(sans)) { if (!avec[k]) continue; evites += avec[k].evites || 0; assert.ok(avec[k].trades.every((tr) => !B.enNews('US30', tr.tE)), k); }
   assert.ok(evites > 0);
 });
+
+test('filtre news : le vrai calendrier remplace les horaires types quand il couvre la date', () => {
+  const B = require('../bots/strategies.js'), C = require('../news/calendrier.js'), t = (s) => Date.parse(s) / 1000;
+  const ev = [{ title: 'Core PCE Price Index m/m', country: 'USD', date: '2026-12-23T10:00:00-05:00', impact: 'High' },
+    { title: 'GDP m/m', country: 'CAD', date: '2026-12-23T08:30:00-05:00', impact: 'High' },
+    { title: 'Richmond Manufacturing Index', country: 'USD', date: '2026-12-22T10:00:00-05:00', impact: 'Medium' }].map(C.normaliser);
+  const cal = { debut: t('2026-12-20T00:00:00Z'), fin: t('2026-12-26T00:00:00Z'), evenements: C.fusionner([], ev) };
+  assert.equal(B.enNews('US30', t('2026-12-23T15:05:00Z'), cal), 'USD Core PCE Price Index m/m'); // 10h05 à New York
+  assert.equal(B.enNews('US30', t('2026-12-22T13:30:00Z'), cal), null);   // 8h30 sans annonce forte ce jour-là : libre
+  assert.equal(B.enNews('US30', t('2026-12-22T15:00:00Z'), cal), null);   // impact moyen : pas filtré
+  assert.equal(B.enNews('USDCAD', t('2026-12-23T13:40:00Z'), cal), 'CAD GDP m/m');
+  assert.equal(B.enNews('US30', t('2026-11-18T13:30:00Z'), cal), 'USD 8h30'); // avant le calendrier : horaires types
+});

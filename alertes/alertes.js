@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const M = require('../backtest/moteur.js');
 const A = require('../backtest/checkup-moteur.js');
+const CAL = require('../news/calendrier.js');
 const G = require('./graphique.js');
 
 const ACTIFS = [
@@ -46,7 +47,16 @@ function evenementsOPR(a, bars, date, deja) {
 }
 
 // Résumé du check-up de 16h45 : tendances, repères d'hier, rappel des horaires
-function resumeCheckup(donnees, date) {
+const DEVS_SUIVIES = ['USD', 'EUR', 'GBP', 'CAD', 'JPY'];
+const heureRE = (t) => M.texteHeure(M.heureLocale(t).min);
+const IMPACT_TXT = { 3: '🔴', 2: '🟠', 1: '🟡', 0: '⚪' };
+// Annonces de la soirée (16h45 → 6h, heure de La Réunion), comme le calendrier de Forex Factory
+function agendaSoir(cal, t0) {
+  const l = CAL.entre(cal, t0, t0 + 13.5 * 3600, DEVS_SUIVIES, 2);
+  if (!l.length) return cal && cal.evenements && cal.evenements.length ? ['📅 Aucune annonce importante ce soir.'] : [];
+  return ['📅 <b>Annonces de ce soir</b> (heure de La Réunion) :', ...l.slice(0, 10).map((e) => `${IMPACT_TXT[e.impact]} ${heureRE(e.t)} ${CAL.DRAPEAUX[e.dev] || ''} ${e.dev} · ${e.titre}${e.prevision ? ` · prév. ${e.prevision}` : ''}${e.precedent ? ` · préc. ${e.precedent}` : ''}`)];
+}
+function resumeCheckup(donnees, date, cal) {
   const lignes = [`🕠 <b>Check-up de 16h45</b> · ${date.split('-').reverse().join('/')}`];
   for (const a of ACTIFS) {
     const d = donnees[a.cle];
@@ -55,8 +65,24 @@ function resumeCheckup(donnees, date) {
     lignes.push(`• <b>${a.nom}</b> H4 ${fleche(c.H4)} H1 ${fleche(c.H1)} M15 ${fleche(c.M15)}${c.alignees ? ` · confluence ${c.dir > 0 ? 'haussière' : 'baissière'} 3/3` : ''}`
       + `${ve ? ` · hier ${nb(ve.bas, a.dec)}–${nb(ve.haut, a.dec)}` : ''}${vol && vol.ratio > 1.3 ? ' · volatilité forte' : ''}`);
   }
-  lignes.push('Bougie de référence à 18h30, rectangle tracé à 18h45. Pense au calendrier économique.');
+  lignes.push(...agendaSoir(cal, Math.floor(Date.now() / 1000)));
+  lignes.push('Bougie de référence à 18h30, rectangle tracé à 18h45. Évite d’entrer 15 min avant et après une annonce 🔴.');
   return lignes.join('\n');
+}
+
+async function chargerCalendrier() { // flux public de Forex Factory (semaine en cours), sinon la copie du dépôt
+  try { const r = await fetch('https://nfs.faireconomy.media/ff_calendar_thisweek.json', { headers: { 'User-Agent': 'bureau-trading (calendrier perso)' } });
+    if (r.ok) { const ev = CAL.fusionner([], (await r.json()).map(CAL.normaliser).filter(Boolean)); if (ev.length) return { debut: ev[0].t, fin: ev[ev.length - 1].t, evenements: ev }; } } catch { /* hors ligne */ }
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'news', 'calendrier.json'), 'utf8')); } catch { return null; }
+}
+// Alerte 15 min avant une annonce à fort impact (🔴) sur les devises suivies
+function alertesNews(cal, date, deja) {
+  const now = Math.floor(Date.now() / 1000), out = [];
+  for (const e of CAL.entre(cal, now, now + 20 * 60, DEVS_SUIVIES, 3)) {
+    const k = `${date}:news:${e.t}:${e.dev}:${e.titre}`; if (deja.has(k)) continue;
+    out.push({ cles: [k], texte: `⚠️ <b>Annonce dans ${Math.max(1, Math.round((e.t - now) / 60))} min</b> · ${heureRE(e.t)}\n🔴 ${CAL.DRAPEAUX[e.dev] || ''} ${e.dev} · ${e.titre}${e.prevision ? `\nPrévision ${e.prevision}` : ''}${e.precedent ? ` · précédent ${e.precedent}` : ''}\nForte volatilité possible : évite d’entrer 15 min avant et après.` });
+  }
+  return out;
 }
 
 async function chargerActif(a, cle) {
@@ -111,9 +137,10 @@ async function principal() {
   const donnees = {};
   for (const [i, a] of ACTIFS.entries()) { donnees[a.cle] = await chargerActif(a, process.env.TWELVE_DATA_KEY); if (i < ACTIFS.length - 1) await new Promise((r) => setTimeout(r, 1500)); }
 
+  const cal = await chargerCalendrier();
   const messages = [];
   if (test) messages.push({ cles: [], texte: '✅ <b>Alertes du bureau de trading branchées.</b> Tu recevras le check-up à 16h45 puis les étapes de l’OPR (rectangle, cassure, signal, TP et stop), avec un graphique à chaque fois, du lundi au vendredi.' });
-  if ((maintenant.min >= CHECKUP && !deja.has(`${date}:checkup`)) || test) messages.push({ cles: test ? [] : [`${date}:checkup`], texte: resumeCheckup(donnees, date), image: () => G.svgCheckup(ACTIFS, donnees, date) });
+  if ((maintenant.min >= CHECKUP && !deja.has(`${date}:checkup`)) || test) messages.push({ cles: test ? [] : [`${date}:checkup`], texte: resumeCheckup(donnees, date, cal), image: () => G.svgCheckup(ACTIFS, donnees, date) });
   for (const a of ACTIFS.filter((x) => x.opr)) {
     const d = donnees[a.cle]; if (!d.bars || !d.bars.length) continue;
     const ouvert = M.heureLocale(d.bars[d.bars.length - 1][0]).date === date; // marché déjà ouvert aujourd'hui ?
@@ -124,10 +151,11 @@ async function principal() {
     }
     messages.push(...msgs);
   }
+  if (!test) messages.push(...alertesNews(cal, date, deja));
   for (const m of messages) { if (m.image) await envoyerPhoto(m.image, m.texte); else await envoyer(m.texte); m.cles.forEach((k) => deja.add(k)); }
   fs.writeFileSync(FICHIER_ETAT, JSON.stringify({ envoyes: [...deja] }));
   console.log(`${date} ${M.texteHeure(maintenant.min)} : ${messages.length} message(s) envoyé(s).`);
 }
 
 if (require.main === module) principal().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { evenementsOPR, messagesOPR, resumeCheckup, ACTIFS, principal };
+module.exports = { evenementsOPR, messagesOPR, resumeCheckup, agendaSoir, alertesNews, ACTIFS, principal };

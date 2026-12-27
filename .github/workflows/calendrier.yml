@@ -1,0 +1,32 @@
+name: Calendrier économique
+
+# Chaque jour, récupère les annonces de la semaine (flux public Forex Factory) et les garde dans news/calendrier.json.
+on:
+  schedule:
+    - cron: '7 1,13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calendrier
+  cancel-in-progress: false
+
+jobs:
+  calendrier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Mettre à jour le calendrier
+        run: node news/maj.js
+      - name: Enregistrer s'il a changé
+        run: |
+          git config user.name "calendrier-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news/calendrier.json
+          git diff --cached --quiet || (git commit -m "Calendrier économique mis à jour" && git pull --rebase && git push)

@@ -81,4 +81,11 @@ Chaque bot applique sa règle écrite (`bots/strategies.js`) à de vraies bougie
 
 Les bougies sont gardées dans le navigateur et complétées toutes les 15 minutes tant que la page est ouverte. Les positions affichées sont celles que la règle a réellement ouvertes. Le rapport de chaque bot montre sa règle, ses statistiques et ses derniers trades ; le bouton « Classement des bots » les compare. 1 R = 100 $ fictifs. Pas de spread ni de commission. Les règles « Setup 3.1 à 3.4 » sont provisoires.
 
+## Calendrier économique (inspiré de Forex Factory et d'Investing.com)
+
+- Tâche GitHub « Calendrier économique » (`.github/workflows/calendrier.yml`, deux fois par jour) : récupère le flux public de Forex Factory (semaine en cours et suivante) et garde les annonces d'impact fort et moyen dans `news/calendrier.json`. L'historique s'allonge semaine après semaine.
+- Bouton « 📅 Calendrier » : annonces USD, EUR, GBP, CAD, JPY à l'heure de La Réunion, impact (🔴 fort, 🟠 moyen), prévision et précédent, compte à rebours jusqu'à la prochaine annonce forte.
+- Telegram : le check-up de 16h45 liste les annonces de la soirée, et une alerte part 15 min avant chaque annonce 🔴.
+- Filtre news des bots : annonces 🔴 réelles quand le calendrier couvre la date, sinon horaires types.
+
 Filtre news (activé par défaut, bouton dans le classement) : aucun bot n'ouvre de trade 15 min avant ou après les horaires habituels des annonces importantes : 8h30 et 10h00 à New York (USD, indices, or, crypto), décisions de la Fed à 14h00 et 14h30 (dates FOMC 2026-2027 dans `bots/strategies.js`), 10h00 à Francfort (EUR, GER40), 7h00 à Londres (GBP), 8h30 à Toronto (CAD), 8h50 à Tokyo (JPY). Le classement affiche le nombre de signaux évités par bot. Limite : ce sont des horaires types, pas un calendrier économique en direct (les jours sans annonce sont aussi filtrés, les annonces à d'autres heures ne le sont pas).

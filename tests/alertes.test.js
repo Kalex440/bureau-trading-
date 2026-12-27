@@ -32,3 +32,19 @@ test('résumé du check-up avec un actif en erreur', () => {
   const t = resumeCheckup({ US30: { bars: avant }, US100: { erreur: 'limite atteinte' } }, '2026-12-01');
   assert.match(t, /Check-up de 16h45/); assert.match(t, /US100 : limite atteinte/); assert.match(t, /USD\/JPY : non chargé/);
 });
+
+test('calendrier : agenda de la soirée et alerte 15 min avant une annonce forte', () => {
+  const { agendaSoir, alertesNews } = require('../alertes/alertes.js'), C = require('../news/calendrier.js');
+  const now = Math.floor(Date.now() / 1000);
+  const ev = C.fusionner([], [
+    { t: now + 10 * 60, dev: 'USD', titre: 'Non-Farm Employment Change', impact: 3, prevision: '150K', precedent: '120K' },
+    { t: now + 2 * 3600, dev: 'EUR', titre: 'German ZEW', impact: 2, prevision: '', precedent: '' },
+    { t: now + 3600, dev: 'AUD', titre: 'Cash Rate', impact: 3, prevision: '', precedent: '' }]);
+  const cal = { debut: now - 3600, fin: now + 86400, evenements: ev };
+  const a = agendaSoir(cal, now).join('\n');
+  assert.match(a, /Non-Farm Employment Change · prév\. 150K · préc\. 120K/); assert.match(a, /German ZEW/); assert.doesNotMatch(a, /Cash Rate/);
+  const deja = new Set(), m = alertesNews(cal, '2026-12-28', deja);
+  assert.equal(m.length, 1); assert.match(m[0].texte, /Annonce dans 10 min/);
+  m[0].cles.forEach((k) => deja.add(k)); assert.equal(alertesNews(cal, '2026-12-28', deja).length, 0); // une seule fois
+  assert.deepEqual(agendaSoir({ evenements: [] }, now), []);
+});

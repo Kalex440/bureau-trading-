@@ -92,6 +92,7 @@ body.sur-pont #hud,body.sur-pont #side,body.sur-pont #montrer,body.sur-pont #ceo
   <button id="ceo-open" type="button">★ Parler au CEO</button>
   <button id="assist-open" type="button">☕ Ronda</button>
   <button id="classement-open" type="button" style="margin-top:10px;display:inline-flex;align-items:center;gap:6px;background:#1d1f27;color:var(--ink);border:1px solid var(--neon);border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-weight:700;cursor:pointer">🏆 Classement des bots</button>
+  <button id="calendrier-open" type="button" style="margin-top:8px;display:flex;width:max-content;align-items:center;gap:6px;background:#1d1f27;color:var(--ink);border:1px solid var(--neon);border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-weight:700;cursor:pointer">📅 Calendrier</button>
   <button id="vueImmeuble" type="button" aria-pressed="false" style="display:block;margin-top:8px;background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:40px">🏢 Voir tout l’immeuble</button>
 </section>
 
@@ -2120,7 +2121,7 @@ const CLE_NEWS = 'bots.news.v1'; let filtreNews = lireLS(CLE_NEWS, true) !== fal
 function basculerNews() { filtreNews = !filtreNews; try { localStorage.setItem(CLE_NEWS, JSON.stringify(filtreNews)); } catch (e) { /* stockage bloqué */ } if (Object.keys(VRAIS.series).length) recalculerVrais(); ouvrirClassement(); log(`Filtre news ${filtreNews ? 'activé' : 'désactivé'} : classement recalculé`); }
 function recalculerVrais() {
   if (!window.BotsRegles) return;
-  VRAIS.res = BotsRegles.lancerTous(VRAIS.series, { news: filtreNews }); VRAIS.maj = Date.now();
+  VRAIS.res = BotsRegles.lancerTous(VRAIS.series, { news: filtreNews, calendrier: VRAIS.cal }); VRAIS.maj = Date.now();
   const auj = BTMoteur.heureLocale(Date.now() / 1000).date;
   ['US30', 'US100'].forEach((n) => { const b = VRAIS.series[n]; VRAIS.oprJour[n] = b && b.length ? { r: ANMoteur.opr(b, auj), bars: b } : null; });
   // si le cours d'un actif de l'étage n'est pas encore réel, on le cale sur la dernière bougie
@@ -2227,7 +2228,7 @@ function ouvrirClassement() {
   const manque = Object.keys(SRC_BOTS).filter((n) => !VRAIS.series[n] || !VRAIS.series[n].length);
   const html = `<div class="rp-head"><div class="rp-in"><div class="rp-kick">Vraies règles · vrais cours · argent fictif</div><h2>🏆 Classement des bots</h2></div><button class="rp-x" type="button" aria-label="Fermer le classement">✕</button></div>
   <div class="rp-in rp-body">
-    <div class="rp-alerte" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><button type="button" id="btNews" style="min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #1d3f8f;background:${filtreNews ? '#1d3f8f' : '#fff'};color:${filtreNews ? '#fff' : '#1d3f8f'};font:inherit;font-weight:700;cursor:pointer">📰 Filtre news : ${filtreNews ? 'activé' : 'désactivé'}</button><span>${filtreNews ? 'Aucun bot n’ouvre de trade 15 min avant ou après une annonce importante : 8h30 et 10h00 à New York, décisions de la Fed (14h00 et 14h30), 10h00 à Francfort (EUR), 7h00 à Londres (GBP), 8h30 à Toronto (CAD), 8h50 à Tokyo (JPY). Touche le bouton pour comparer sans le filtre.' : 'Les bots prennent tous leurs signaux, même au moment des annonces. Touche le bouton pour réactiver le filtre.'}</span></div>
+    <div class="rp-alerte" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><button type="button" id="btNews" style="min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #1d3f8f;background:${filtreNews ? '#1d3f8f' : '#fff'};color:${filtreNews ? '#fff' : '#1d3f8f'};font:inherit;font-weight:700;cursor:pointer">📰 Filtre news : ${filtreNews ? 'activé' : 'désactivé'}</button><span>${filtreNews ? `Aucun bot n’ouvre de trade 15 min avant ou après une annonce à fort impact 🔴.${(() => { const c = VRAIS.cal && Calendrier.couverture(VRAIS.cal); return c ? ` Annonces réelles du calendrier Forex Factory à partir du ${new Date(c.debut * 1000).toLocaleDateString('fr-FR')}` : ' Calendrier réel pas encore chargé'; })()} ; avant, horaires types (8h30 et 10h00 à New York, décisions de la Fed, 10h00 à Francfort, 7h00 à Londres, 8h30 à Toronto, 8h50 à Tokyo). Touche le bouton pour comparer sans le filtre.` : 'Les bots prennent tous leurs signaux, même au moment des annonces. Touche le bouton pour réactiver le filtre.'}</span></div>
     ${lignes ? `<div class="rp-tab"><table><thead><tr><th>#</th><th>Bot</th><th>Trades</th><th>Réussite</th><th>Total</th><th>Facteur de profit</th><th>Pire baisse</th>${filtreNews ? '<th title="Signaux non pris parce qu’une annonce importante tombait 15 min avant ou après">Évités (news)</th>' : ''}<th>En cours</th></tr></thead><tbody>${lignes}</tbody></table></div>` : `<p>${VRAIS.enCours ? 'Chargement des vrais cours en cours… (la première fois, environ 3 minutes pour rester dans la limite gratuite de Twelve Data)' : 'Pas encore de données.'}</p>`}
     ${manque.length ? `<p class="rp-note">Pas encore de données pour : ${esc(manque.join(', '))}${!cleTD() && manque.some((n) => SRC_BOTS[n].td) ? ' · mets ta clé Twelve Data dans la salle d’analyse pour le forex, l’or et les indices' : ''}.</p>` : ''}
     <p class="rp-note">Chaque bot applique sa règle écrite (touche un bot pour la lire) aux bougies de 15 min disponibles : environ 30 jours pour le forex, l’or et la crypto, plus pour les indices (suivis par les ETF DIA, QQQ et EWG aux heures de New York). 1 R = ${R_DOLLARS} $ fictifs. Sans spread ni commission : en réel, les résultats seraient un peu moins bons. Un petit nombre de trades ne prouve rien : il en faut au moins 30 pour commencer à juger. Ce n’est pas un conseil financier.</p>
@@ -2236,6 +2237,41 @@ function ouvrirClassement() {
   dlg.querySelector('#btNews').onclick = basculerNews;
 }
 $('#classement-open').addEventListener('click', ouvrirClassement);
+// --- Calendrier économique (inspiré de Forex Factory et d'Investing.com) : news/calendrier.json, mis à jour chaque jour par GitHub
+VRAIS.cal = null; let calFort = true;
+async function chargerCalendrierEco() {
+  try { const r = await fetch(`news/calendrier.json?h=${Math.floor(Date.now() / 3.6e6)}`); if (r.ok) { VRAIS.cal = await r.json(); if (Object.keys(VRAIS.series).length) recalculerVrais(); } } catch (e) { /* hors ligne : horaires types */ }
+}
+chargerCalendrierEco();
+const heureRE = (t) => BTMoteur.texteHeure(BTMoteur.heureLocale(t).min);
+const JOURS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const IMPACT_COUL = { 3: '#e5484d', 2: '#f08c2e', 1: '#e6c341', 0: '#9aa3b5' }, IMPACT_NOM = { 3: 'Fort', 2: 'Moyen', 1: 'Faible', 0: 'Férié' };
+function dureeFr(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; }
+function ouvrirCalendrier() {
+  const cal = VRAIS.cal, now = Date.now() / 1000, devs = ['USD', 'EUR', 'GBP', 'CAD', 'JPY'];
+  const ev = cal && cal.evenements ? cal.evenements.filter((e) => e.t > now - 2 * 86400 && e.t < now + 8 * 86400 && devs.includes(e.dev) && (calFort ? e.impact >= 3 : e.impact >= 2 || e.impact === 0)) : [];
+  const proch = ev.find((e) => e.t > now && e.impact >= 3);
+  let jour = '', lignes = '';
+  ev.forEach((e) => {
+    const l = BTMoteur.heureLocale(e.t), d = new Date(e.t * 1000);
+    if (l.date !== jour) { jour = l.date; const j = new Date(`${l.date}T12:00:00Z`); lignes += `<tr><td colspan="6" style="background:#eef3ff;font-weight:700;text-transform:capitalize">${JOURS_FR[j.getUTCDay()]} ${l.date.split('-').reverse().join('/')}</td></tr>`; }
+    const passe = e.t < now, suivie = proch && e === proch;
+    lignes += `<tr style="${passe ? 'opacity:.45;' : ''}${suivie ? 'background:#fff4e5;' : ''}"><td class="rp-m">${heureRE(e.t)}</td><td>${Calendrier.DRAPEAUX[e.dev] || ''} <b>${esc(e.dev)}</b></td><td><span title="Impact ${IMPACT_NOM[e.impact]}" style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${IMPACT_COUL[e.impact]}"></span> ${IMPACT_NOM[e.impact]}</td><td>${esc(e.titre)}</td><td class="rp-m">${esc(e.prevision || '—')}</td><td class="rp-m">${esc(e.precedent || '—')}</td></tr>`;
+  });
+  const vide = !cal || !cal.evenements || !cal.evenements.length;
+  const html = `<div class="rp-head"><div class="rp-in"><div class="rp-kick">Annonces économiques · heure de La Réunion</div><h2>📅 Calendrier économique</h2></div><button class="rp-x" type="button" aria-label="Fermer le calendrier">✕</button></div>
+  <div class="rp-in rp-body">
+    ${proch ? `<div class="rp-alerte" style="border-left-color:#e5484d"><h3>⏱ Prochaine annonce forte dans ${dureeFr(proch.t - now)}</h3><p>${Calendrier.DRAPEAUX[proch.dev] || ''} <b>${esc(proch.dev)} · ${esc(proch.titre)}</b> à ${heureRE(proch.t)}${proch.prevision ? ` · prévision ${esc(proch.prevision)}` : ''}${proch.precedent ? ` · précédent ${esc(proch.precedent)}` : ''}. Les bots n’entrent pas 15 min avant et après${filtreNews ? '' : ' (filtre news désactivé dans le classement)'}.</p></div>` : ''}
+    <p><button type="button" id="calFort" style="min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #1d3f8f;background:#fff;color:#1d3f8f;font:inherit;font-weight:700;cursor:pointer">${calFort ? 'Voir aussi l’impact moyen 🟠' : 'Seulement l’impact fort 🔴'}</button></p>
+    ${vide ? '<p>Le calendrier se remplit à la prochaine mise à jour automatique (tâche GitHub « Calendrier économique », deux fois par jour). En attendant, le filtre news des bots utilise les horaires types.</p>'
+      : lignes ? `<div class="rp-tab"><table><thead><tr><th>Heure</th><th>Devise</th><th>Impact</th><th>Annonce</th><th>Prévision</th><th>Précédent</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p>Aucune annonce sur ces jours pour USD, EUR, GBP, CAD et JPY.</p>'}
+    <p class="rp-note">Source : flux public de Forex Factory${cal && cal.maj ? `, mis à jour le ${new Date(cal.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}. Devises suivies : USD (indices, or, crypto), EUR (GER40), GBP, CAD, JPY. Le résultat publié (« réel ») n’est pas affiché : regarde-le sur Forex Factory ou Investing.com juste après l’annonce. Pas un conseil financier.</p>
+  </div>`;
+  const dlg = $('#rapport'); dlg.querySelector('.rp-doc').innerHTML = html; dlg.hidden = false; dlg.querySelector('.rp-x').onclick = () => { dlg.hidden = true; };
+  dlg.querySelector('#calFort').onclick = () => { calFort = !calFort; ouvrirCalendrier(); };
+}
+$('#calendrier-open').addEventListener('click', ouvrirCalendrier);
+
 // clic sur un personnage dans la 3D : son rapport (ou le CEO)
 const ray = new THREE.Raycaster(); let downAt = null;
 cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
@@ -2262,7 +2298,8 @@ requestAnimationFrame(loop);
 <script src="backtest/moteur.js?v=20261213a"></script>
 <script src="backtest/salle.js?v=20261213a"></script>
 <script src="backtest/checkup-moteur.js?v=20261213a"></script>
-<script src="bots/strategies.js?v=20261227a"></script>
+<script src="news/calendrier.js?v=20261227a"></script>
+<script src="bots/strategies.js?v=20261227b"></script>
 <script src="backtest/checkup.js?v=20261213a"></script>
 </body>
 </html>

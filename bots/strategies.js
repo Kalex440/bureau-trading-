@@ -205,12 +205,12 @@
   const tf = (m) => (x) => (m === 15 ? x : x.tf(m));
 
   // OPR (tes règles) : rectangle de 18h30, cassure, pullback avec rejet, TP1 1R (moitié, stop à l'entrée), TP2 2R
-  function simulerOPR(bars, actif, news) {
+  function simulerOPR(bars, actif, news, cal) {
     const trades = []; let ouvert = null, evites = 0;
     for (const d of BT.seances(bars)) {
       const r = AN.opr(bars, d); if (r.phase !== 'signal') continue; const s = r.signal;
       const tE = bars[s.i][0] + 900, fin = s.suite.length ? s.suite[s.suite.length - 1] : null;
-      if (news && enNews(actif, tE)) { evites++; continue; }
+      if (news && enNews(actif, tE, cal)) { evites++; continue; }
       const t = { tE, sens: s.sens, entree: s.entree, stop: s.stop, cible: s.tp2, risque: s.risque, r: s.termine ? s.resultatR : null };
       if (s.termine) { t.tS = (fin && fin.t ? fin.t + 900 : tE); t.sortie = fin ? fin.prix : s.entree; t.raison = fin ? fin.type : 'clôture'; trades.push(t); }
       else ouvert = { ...t, latentR: s.latentR };
@@ -233,7 +233,12 @@
   const DEVISES = { EURUSD: ['USD', 'EUR'], USDCAD: ['USD', 'CAD'], USDJPY: ['USD', 'JPY'], GBPUSD: ['USD', 'GBP'], XAUUSD: ['USD'],
     US30: ['USD'], US100: ['USD'], US500: ['USD'], GER40: ['EUR', 'USD'], BTCUSD: ['USD'], ETHUSD: ['USD'], SOLUSD: ['USD'], XRPUSD: ['USD'] };
   const MARGE_NEWS = 15;
-  function enNews(actif, t) { // t = heure d'entrée (secondes UTC) ; renvoie le nom de l'annonce évitée, ou null
+  const CAL = typeof module !== 'undefined' && module.exports ? require('../news/calendrier.js') : racine.Calendrier;
+  function enNews(actif, t, cal) { // t = heure d'entrée (secondes UTC) ; renvoie le nom de l'annonce évitée, ou null
+    if (cal && CAL) { // vrai calendrier (Forex Factory) quand il couvre cette date ; sinon horaires types
+      const e = CAL.annonceProche(cal, actif, t, MARGE_NEWS, 3);
+      if (e !== undefined) return e ? `${e.dev} ${e.titre}` : null;
+    }
     for (const dev of DEVISES[actif] || ['USD']) {
       const a = ANNONCES[dev], l = local(a.tz, t); if (l.j === 0 || l.j === 6) continue;
       const heures = a.h.slice(); if (a.fomc && FOMC.includes(l.date)) heures.push(14 * 60, 14 * 60 + 30);
@@ -244,7 +249,7 @@
 
   // ---------- moteur : une position à la fois ----------
   function simuler(bars, strat, autres = {}, opts = {}) {
-    if (strat.opr) return simulerOPR(bars, strat.actif, opts.news);
+    if (strat.opr) return simulerOPR(bars, strat.actif, opts.news, opts.calendrier);
     const x = contexte(bars, autres), trades = [], rr = strat.rr || 2, maxB = strat.maxBougies || 96;
     let pos = null, evites = 0;
     for (let i = 60; i < bars.length; i++) {
@@ -263,7 +268,7 @@
       if (!sig || !sig.sens) continue;
       const entree = b[4], risque = Math.abs(entree - sig.stop);
       if (!(risque > 0) || risque > entree * .08 || (x.atr[i] && risque < x.atr[i] * .25)) continue;
-      if (opts.news && enNews(strat.actif, b[0] + 900)) { evites++; continue; } // annonce importante : on n'entre pas
+      if (opts.news && enNews(strat.actif, b[0] + 900, opts.calendrier)) { evites++; continue; } // annonce importante : on n'entre pas
       const cible = strat.suiveur ? null : sig.cible !== undefined ? sig.cible : entree + sig.sens * rr * risque;
       pos = { i, tE: b[0] + 900, sens: sig.sens, entree, stop: sig.stop, stop0: sig.stop, cible, risque };
     }
