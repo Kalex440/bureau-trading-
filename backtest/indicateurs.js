@@ -30,10 +30,12 @@
   }
   // Minute locale (0–1439) et date d'un horodatage dans un fuseau, heure d'été comprise
   const formats = {};
+  const vus = new Map(); // les mêmes heures reviennent à chaque affichage : on garde les réponses
   function heureFuseau(t, fuseau) {
+    const cle = `${t}${fuseau}`, connu = vus.get(cle); if (connu) return connu; if (vus.size > 60000) vus.clear();
     const f = formats[fuseau] || (formats[fuseau] = new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
     const p = Object.fromEntries(f.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
-    return { date: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute };
+    const l = { date: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute }; vus.set(cle, l); return l;
   }
   const SESSIONS = [
     { id: 'tokyo', nom: 'Tokyo', fuseau: 'Asia/Tokyo', debut: 9 * 60, fin: 18 * 60, coul: '#f472b6' },
@@ -88,17 +90,18 @@
   // ---------- Réglages ----------
   const LISTE = [
     { id: 'sma', nom: 'SMA', periode: 20, coul: '#f59e0b' },
-    { id: 'ema1', nom: 'EMA', periode: 9, coul: '#60a5fa' },
-    { id: 'ema2', nom: 'EMA', periode: 21, coul: '#c084fc' },
+    { id: 'ema1', nom: 'EMA', periode: 9, coul: '#f23645' },
+    { id: 'ema2', nom: 'EMA', periode: 21, coul: '#5b8cff' },
     { id: 'asie', nom: 'Asian Session Range', coul: '#22d3ee' },
     { id: 'ob', nom: 'Order Block Finder', coul: '#3ddc84' },
     { id: 'sessions', nom: 'Sessions (Tokyo, Londres, New York)', coul: '#fb923c' },
     { id: 'taux', nom: 'Bond Yield Spread (US 10 ans − 2 ans)', coul: '#e879f9' },
   ];
   const CLE = 'bt.indicateurs.v1';
-  function lireReglages() {
-    let r = {}; try { r = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { r = {}; }
-    const out = {}; LISTE.forEach((d) => { out[d.id] = { actif: false, periode: d.periode, ...(r[d.id] || {}) }; }); return out;
+  function lireReglages() { // premier passage : les deux EMA affichées, comme sur l'écran TradingView de Kendji
+    let r = null; try { r = JSON.parse(localStorage.getItem(CLE)); } catch (e) { r = null; }
+    if (!r || typeof r !== 'object') r = { ema1: { actif: true }, ema2: { actif: true } };
+    const out = {}; LISTE.forEach((d) => { const x = r[d.id] || {}; out[d.id] = { actif: x.actif === true, periode: x.periode >= 2 && x.periode <= 400 ? Math.round(x.periode) : d.periode }; }); return out;
   }
   const ecrireReglages = (r) => { try { localStorage.setItem(CLE, JSON.stringify(r)); } catch (e) { /* stockage bloqué */ } };
 
@@ -166,7 +169,7 @@
     // écart de taux : petit panneau en bas du graphique
     if (R.taux.actif) {
       if (tauxEtat === 'attente') chargerTaux(c.redessiner);
-      const h = 56, y0 = c.haut - h - 4;
+      const h = 56, y0 = (c.basTaux ?? c.haut) - h - 4;
       g.fillStyle = 'rgba(14,15,20,.72)'; g.fillRect(0, y0, larg, h); g.strokeStyle = '#2a2c35'; g.strokeRect(0.5, y0 + .5, larg - 1, h - 1);
       g.font = '10px Space Grotesk, sans-serif'; g.textBaseline = 'top'; g.fillStyle = '#e879f9';
       if (tauxEtat !== 'pret') g.fillText(tauxEtat === 'vide' ? 'Écart de taux US 10 ans − 2 ans : données pas encore disponibles (mise à jour automatique chaque jour)' : 'Écart de taux : chargement…', 6, y0 + 6);
@@ -183,6 +186,7 @@
       }
       legende.push(['Écart de taux', '#e879f9']);
     }
+    if (c.sansLegende) return;
     // légende en haut à gauche
     g.font = '11px Space Grotesk, sans-serif'; g.textBaseline = 'top'; let lx = 6;
     for (const [t, coul] of legende) { const w = g.measureText(t).width + 16; g.fillStyle = 'rgba(14,15,20,.8)'; g.fillRect(lx - 2, 4, w, 16); g.fillStyle = coul; g.fillRect(lx + 2, 9, 6, 6); g.fillStyle = '#d6d8e2'; g.fillText(t, lx + 11, 6); lx += w + 4; }
@@ -205,7 +209,7 @@
     return { reglages: () => R, actifs: nb, dessiner: (c) => dessiner(c, R) };
   }
 
-  const api = { sma, ema, atr, heureFuseau, sessions, rangesAsie, orderBlocks, valeurTaux, SESSIONS, LISTE, installer, dessiner };
+  const api = { sma, ema, atr, heureFuseau, sessions, rangesAsie, orderBlocks, valeurTaux, SESSIONS, LISTE, installer, dessiner, lireReglages, ecrireReglages };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else racine.BTIndicateurs = api;
 })(typeof window !== 'undefined' ? window : globalThis);

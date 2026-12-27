@@ -32,13 +32,17 @@ Bouton « 04 Le Pont » (ou clic sur le dernier niveau de l'immeuble) : tous les
 
 ## Salle de backtest
 
-Bouton « Salle de backtest » en haut du bureau (ou adresse `#backtest`) : rejoue de vraies bougies de 15 min une par une, sans montrer la suite, pour prendre ses positions comme en direct.
+Bouton « Salle de backtest » en haut du bureau (ou adresse `#backtest`) : rejoue de vraies bougies de 15 min une par une, sans montrer la suite. Écran façon plateforme de trading.
 
-- Données fournies : contrats à terme Dow Jones (YM) et Nasdaq 100 (NQ), Yahoo Finance, du 11/11 au 10/12/2026 (`backtest/donnees.js`).
-- Import d'un export MT5 (date, heure, ouverture, plus haut, plus bas, clôture) pour travailler sur les prix exacts du courtier.
-- Ordres avec gestion OPR (TP1 1R moitié + stop à l'entrée, TP2 2R) ou objectif unique, journal et statistiques en R, export CSV.
-- Tests du moteur : `node --test tests/moteur.test.js`
-- Outils de dessin (`backtest/outils.js`) : les 19 outils de la barre TradingView, dans une barre qu'on déplace avec sa poignée. Couleur, déplacement, Suppr pour effacer, Ctrl+Z pour annuler. Les dessins sont gardés par actif dans le navigateur (`bt.dessins.v1`) ; un dessin fait plus tard dans l'historique reste caché quand on rejoue une séance plus ancienne. Tests : `node --test tests/outils.test.js`
+- **Cours** (`backtest/cours/*.json`) : US30, US100, EURUSD, USDCAD, USDJPY (Yahoo Finance, depuis octobre 2026). `.github/workflows/cours.yml` ajoute la semaine chaque samedi ; à la main : `node backtest/maj-cours.js`. Import possible d'un export MT5 en M15 (gardé dans le navigateur, heure d'été gérée).
+- **Séance** : du départ choisi à la clôture de New York. L'été, New York ouvre à 17h30 à La Réunion : le rectangle et le départ sont avancés d'une heure. 🎲 = séance au hasard, date cachée.
+- **Ordres** : marché, limite, stop ; stop et objectifs déplaçables à la souris. Stop et objectif dans la même bougie : le stop est compté.
+- **Frais** (`backtest/plan.js`) : spread, glissement, commission, réglables par actif. Les valeurs de départ sont approximatives.
+- **Plan et journal** : setups avec règles écrites, résultats par setup, heure, actif, sens, jour ; périodes « Construire » (70 % des séances) et « Vérifier ».
+- **Compte propfirm simulé** : limites par séance et totale, réglages figés au démarrage du compte.
+- **Annonces** : calendrier réel quand il couvre la date, sinon horaires habituels et décisions de la Fed.
+- **Dessins** (`backtest/outils.js`) : 19 outils, gardés par actif (`bt.dessins.v1`) ; un dessin fait plus tard dans l'historique reste caché dans les séances plus anciennes.
+- Tests : `node --test tests/*.test.js` et `python3 tests/salle.py` (navigateur).
 
 ## Coupe-circuit et test de solidité (`backtest/risque.js`)
 
@@ -108,7 +112,7 @@ Filtre news (activé par défaut, bouton dans le classement) : aucun bot n'ouvre
 
 ## Indicateurs de la salle de backtest
 
-Bouton « 📈 Indicateurs » sous le graphique : liste façon TradingView, avec un œil pour afficher ou masquer chaque indicateur (réglages gardés dans le navigateur, clé `bt.indicateurs.v1`).
+Menu « Indicateurs » : liste façon TradingView, avec un œil pour afficher ou masquer chaque indicateur (réglages gardés dans le navigateur, clé `bt.indicateurs.v1`).
 
 - SMA (20) et deux EMA (9 et 21), périodes réglables.
 - Asian Session Range : plus haut et plus bas de la session de Tokyo, prolongés jusqu'à la session suivante.

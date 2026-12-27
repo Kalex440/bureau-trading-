@@ -2,7 +2,7 @@
 // Les dessins vivent sur un calque posé au-dessus du graphique. Un point = { t: heure UTC (s), p: prix }.
 (function (racine) {
   // ---------- Calculs purs (testés par tests/outils.test.js) ----------
-  const PAS = 900;
+  let PAS = 900; // durée d'une bougie affichée (la salle la change avec l'unité de temps)
   const FIBO = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 
   // Index de bougie ↔ heure. Après la dernière bougie connue (ou avant la première), on prolonge de 15 min en 15 min.
@@ -108,13 +108,28 @@
 @media (max-width:900px){.bt-outils{position:static;transform:none;max-width:100%;margin-bottom:8px}.bt-outils .bt-grip{display:none}.bt-outils button{width:40px;height:40px}.bt-style button{min-width:34px;height:34px}}`;
   document.head.append(css);
 
+  // Dessins relus : on écarte ceux qui sont abîmés, sinon la salle ne s'ouvrirait plus
+  function nettoyer(brut) {
+    const out = {}, nb = (x) => Number.isFinite(x); if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return out;
+    for (const [k, l] of Object.entries(brut)) if (Array.isArray(l)) out[k] = l.filter((d) => {
+      if (!d || !Object.hasOwn(OUTILS, d.type) || !nb(d.vu) || !Array.isArray(d.pts) || !d.pts.every((q) => q && nb(q.t) && nb(q.p))) return false;
+      const n = { long: 3, court: 3, chemin: 2, pinceau: 2, barres: 1 }[d.type] || OUTILS[d.type].n;
+      return d.pts.length >= n && (d.couleur == null || /^#[0-9a-f]{6}$/i.test(d.couleur)) && (d.type !== 'barres' || (Array.isArray(d.bougies) && d.bougies.every((b) => Array.isArray(b) && b.length === 4 && b.every(nb))));
+    });
+    return out;
+  }
+
   // ---------- Installation sur le graphique ----------
   // canvas : le graphique ; message(texte) : ligne d'information de la salle
-  function installer(canvas, message) {
+  // o (facultatif) : { barre: élément où ranger les outils, fond: graphique qui reçoit les gestes hors dessin,
+  //   demander(texte, defaut) et confirmer(texte) : promesses, utiliser(d) : envoie une position dessinée vers l'ordre }
+  function installer(canvas, message, o = {}) {
+    const demander = o.demander || ((t, d) => Promise.resolve(prompt(t, d))), confirmer = o.confirmer || ((t) => Promise.resolve(confirm(t)));
+    const options = { aimant: false, verrou: false, cache: false };
     const CLE = 'bt.dessins.v1', CLE_BARRE = 'bt.outils.pos.v1';
     const lire = (cle, def) => { try { return JSON.parse(localStorage.getItem(cle)) ?? def; } catch { return def; } };
-    const tous = lire(CLE, {}); // actif → dessins
-    let v = null, outil = null, trace = null, choisi = null, glisse = null, couleur = COULEURS[0], passe = [];
+    const tous = nettoyer(lire(CLE, {})); // actif → dessins
+    let v = null, outil = null, trace = null, choisi = null, glisse = null, couleur = COULEURS[0], passe = [], futur = [];
     const zones = new WeakMap(); // dessin → formes cliquables du dernier affichage
 
     const cadre = document.createElement('div'); cadre.className = 'bt-cadre';
@@ -131,22 +146,25 @@
     const NOMS = ['bleu', 'jaune', 'vert', 'rouge', 'blanc', 'violet'];
     style.innerHTML = COULEURS.map((c, k) => `<button type="button" data-c="${c}" style="--c:${c}" aria-label="Couleur ${NOMS[k]}"></button>`).join('')
       + '<button type="button" data-s="texte" aria-label="Modifier le texte">✎</button><button type="button" data-s="suppr" aria-label="Supprimer ce dessin" title="Supprimer (Suppr)">🗑</button>';
-    zone.append(canvas, calque, style); cadre.append(barre, zone);
+    if (o.utiliser) style.insertAdjacentHTML('beforeend', '<button type="button" data-s="ordre">Mettre dans l’ordre</button>');
+    zone.append(canvas, calque, style); if (o.barre) { zone.className = 'bt-couche'; zone.style.position = ''; barre.setAttribute('aria-orientation', 'vertical'); o.barre.append(barre); cadre.append(zone); } else cadre.append(barre, zone);
 
     // ---------- Liste des dessins ----------
     const liste = () => (tous[v.cle] ||= []);
     // Un dessin fait plus tard dans l'historique reste caché : sinon il dévoilerait la suite en rejouant une séance
-    const visibles = () => liste().filter((d) => d.vu <= v.bars[v.cur][0]);
+    const maintenant = () => v.temps ?? v.bars[v.cur][0]; // heure de la dernière bougie de 15 min jouée
+    const visibles = () => (options.cache ? [] : liste().filter((d) => d.vu <= maintenant()));
     const nf = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: v.dec, maximumFractionDigits: v.dec });
-    const memoriser = () => { passe.push(JSON.stringify(liste())); if (passe.length > 50) passe.shift(); };
+    const memoriser = () => { passe.push(JSON.stringify(liste())); if (passe.length > 50) passe.shift(); futur = []; };
     function sauver() {
+      o.change && o.change();
       try { localStorage.setItem(CLE, JSON.stringify(tous)); } catch { message('Dessin affiché, mais la mémoire du navigateur est pleine : il ne sera pas gardé.'); }
     }
     function choisir(d) {
       choisi = d; style.hidden = !d;
       if (d) {
         style.querySelectorAll('[data-c]').forEach((b) => { b.hidden = d.type === 'long' || d.type === 'court'; b.setAttribute('aria-pressed', String(b.dataset.c === d.couleur)); });
-        style.querySelector('[data-s=texte]').hidden = d.type !== 'texte';
+        style.querySelector('[data-s=texte]').hidden = d.type !== 'texte'; const bo = style.querySelector('[data-s=ordre]'); if (bo) bo.hidden = d.type !== 'long' && d.type !== 'court';
       }
       afficher();
     }
@@ -155,21 +173,22 @@
       barre.querySelectorAll('[data-outil]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.outil === k)));
       calque.classList.toggle('actif', !!k);
       if (k) message(`${OUTILS[k].nom} : ${AIDES[k] || AIDE[OUTILS[k].n]} Échap pour annuler.`);
-      afficher();
+      afficher(); o.change && o.change();
     }
     function ajouter(d) {
-      memoriser(); d.couleur ??= couleur; d.vu = v.bars[v.cur][0]; liste().push(d); sauver();
+      memoriser(); d.couleur ??= couleur; d.vu = maintenant(); liste().push(d); sauver();
       armer(null); message(''); choisir(d);
     }
-    function supprimer() { if (!choisi) return; memoriser(); liste().splice(liste().indexOf(choisi), 1); sauver(); choisir(null); }
+    function supprimer() { glisse = null; if (!choisi) return; memoriser(); liste().splice(liste().indexOf(choisi), 1); sauver(); choisir(null); }
     function annuler() {
-      if (trace) { trace = null; return afficher(); }
+      glisse = null; if (trace) { trace = null; return afficher(); }
       if (!passe.length) return message('Rien à annuler.');
-      tous[v.cle] = JSON.parse(passe.pop()); sauver(); choisir(null);
+      futur.push(JSON.stringify(liste())); tous[v.cle] = JSON.parse(passe.pop()); sauver(); choisir(null);
     }
-    function vider() {
+    function retablir() { if (!futur.length) return message('Rien à rétablir.'); glisse = null; passe.push(JSON.stringify(liste())); tous[v.cle] = JSON.parse(futur.pop()); sauver(); choisir(null); }
+    async function vider() {
       const n = liste().length; if (!n) return message('Aucun dessin à effacer sur cet actif.');
-      if (!confirm(`Effacer ${n > 1 ? `les ${n} dessins` : 'le dessin'} de cet actif, toutes séances confondues ?`)) return;
+      const cle = v.cle; if (!await confirmer(`Effacer ${n > 1 ? `les ${n} dessins` : 'le dessin'} de cet actif, toutes séances confondues ?`) || v.cle !== cle) return;
       memoriser(); tous[v.cle] = []; sauver(); choisir(null); message('Dessins effacés. ↶ pour les récupérer.');
     }
 
@@ -273,8 +292,14 @@
 
     // ---------- Souris et doigt ----------
     const pos = (e) => { const r = calque.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    const point = ([x, y], fin) => { const i = v.idx(Math.max(0, Math.min(v.larg, x))); return { t: tDe(v.bars, fin ? i : Math.round(i)), p: +v.prix(Math.max(0, Math.min(v.bas, y))).toFixed(v.dec) }; };
+    const point = ([x, y], fin) => {
+      const i = v.idx(Math.max(0, Math.min(v.larg, x))); let p = v.prix(Math.max(0, Math.min(v.bas, y)));
+      const b = options.aimant && !fin && v.bars[Math.round(i)], k = Math.round(i) <= v.cur; // aimant : colle au prix le plus proche de la bougie
+      if (b && k) { const q = b.slice(1, 5).reduce((m, z) => (Math.abs(v.y(z) - y) < Math.abs(v.y(m) - y) ? z : m)); if (Math.abs(v.y(q) - y) < 30) p = q; }
+      return { t: tDe(v.bars, fin ? i : Math.round(i)), p: +p.toFixed(v.dec) };
+    };
     function viser([x, y], marge) {
+      if (options.verrou || x > v.larg || y > v.bas) return null;
       if (choisi && choisi.type !== 'pinceau') { const k = zones.get(choisi)?.poignees.findIndex(([a, b]) => Math.hypot(a - x, b - y) < marge + 4) ?? -1; if (k >= 0) return { d: choisi, k }; }
       const vis = visibles();
       for (let i = vis.length - 1; i >= 0; i--) {
@@ -285,7 +310,7 @@
     function poser(q) {
       const type = outil, n = OUTILS[type].n;
       if (n === 1) {
-        if (type === 'texte') { const t = (prompt('Ton texte :') || '').trim().slice(0, 120); return t ? ajouter({ type, pts: [q], texte: t }) : armer(null); }
+        if (type === 'texte') { armer(null); const cle = v.cle; demander('Ton texte :', '').then((x) => { const t = (x || '').trim().slice(0, 120); if (t && v.cle === cle) ajouter({ type, pts: [q], texte: t }); }); return; }
         if (type === 'long' || type === 'court') {
           const s = type === 'long' ? 1 : -1, risque = Math.max(10 ** -v.dec, Math.abs(v.prix(0) - v.prix(v.bas)) * 0.1), t = tDe(v.bars, Math.round(idxDe(v.bars, q.t)) + 12), ar = (p) => +p.toFixed(v.dec);
           return ajouter({ type, pts: [q, { t, p: ar(q.p + s * 2 * risque) }, { t, p: ar(q.p - s * risque) }] });
@@ -304,29 +329,36 @@
     }
     function finirChemin() { if (trace?.type !== 'chemin') return false; const pts = trace.pts; if (pts.length < 2) armer(null); else ajouter({ type: 'chemin', pts }); return true; }
 
-    let appui = null;
+    let appui = null; const relais = new Set(); // doigts confiés au graphique
+    const relayer = (e) => { if (!o.fond) return; const E = e instanceof WheelEvent ? WheelEvent : e instanceof PointerEvent ? PointerEvent : MouseEvent; o.fond.dispatchEvent(new E(e.type, e)); };
+    if (o.fond) {
+      calque.addEventListener('wheel', (e) => { e.preventDefault(); relayer(e); }, { passive: false });
+      calque.addEventListener('pointerleave', relayer); calque.addEventListener('mousedown', (e) => e.preventDefault());
+    }
     calque.addEventListener('pointerdown', (e) => {
       if (!v || e.button) return;
       document.activeElement?.blur?.(); // rend la main aux raccourcis du replay
       const m = pos(e), marge = e.pointerType === 'touch' ? 14 : 6;
-      if (outil) {
+      if (relais.size) { relais.add(e.pointerId); calque.setPointerCapture(e.pointerId); return relayer(e); } // deuxième doigt : pincement
+      if (outil && !(o.fond && (m[0] > v.larg || m[1] > v.bas))) {
         e.preventDefault(); calque.setPointerCapture(e.pointerId);
         if (trace?.type === 'chemin') { const q = trace.pts[trace.pts.length - 1]; if (Math.hypot(X(q.t) - m[0], Y(q.p) - m[1]) < marge + 4) return void finirChemin(); }
         appui = m; poser(point(m, OUTILS[outil].n === 0)); if (!trace) appui = null; return;
       }
-      const cible = viser(m, marge); choisir(cible?.d || null);
+      const cible = outil ? null : viser(m, marge); choisir(cible?.d || null);
+      if (!cible && o.fond) { relais.add(e.pointerId); calque.setPointerCapture(e.pointerId); return relayer(e); }
       if (cible) { e.preventDefault(); calque.setPointerCapture(e.pointerId); glisse = { ...cible, depart: point(m), pts: structuredClone(cible.d.pts), bouge: false }; }
     });
     // Au doigt, le navigateur ferait défiler la page pendant qu'on déplace un dessin
     calque.addEventListener('touchmove', (e) => { if (glisse || outil) e.preventDefault(); }, { passive: false });
     calque.addEventListener('pointermove', (e) => {
-      if (!v) return; const m = pos(e);
+      if (!v) return; const m = pos(e); if (!glisse) relayer(e); if (relais.size) return;
       if (trace) {
         const q = point(m, trace.libre);
         if (trace.libre) { const z = trace.pts[trace.pts.length - 1]; if (Math.hypot(X(z.t) - m[0], Y(z.p) - m[1]) > 3) trace.pts.push(q); } else trace.curseur = q;
         return afficher();
       }
-      if (!glisse) { if (!outil) { const c = viser(m, 6); calque.style.cursor = c ? (c.k >= 0 ? 'grab' : 'pointer') : ''; } return; }
+      if (!glisse) { if (!outil) { const c = viser(m, 6); calque.style.cursor = c ? (c.k >= 0 ? 'grab' : 'pointer') : o.fond ? o.fond.style.cursor : ''; } return; }
       const q = point(m), { d, k, depart, pts } = glisse;
       if (!glisse.bouge) { if (q.t === depart.t && q.p === depart.p) return; memoriser(); glisse.bouge = true; }
       if (k >= 0) {
@@ -343,14 +375,15 @@
       afficher();
     });
     const lacher = (e) => {
+      if (relais.has(e.pointerId)) { relais.delete(e.pointerId); return relayer(e); }
       if (trace?.libre) { const pts = trace.pts; if (pts.length > 1 && e.type === 'pointerup') ajouter({ type: 'pinceau', pts }); else { trace = null; afficher(); } }
       else if (trace && appui && e.type === 'pointerup') { const m = pos(e); if (Math.hypot(m[0] - appui[0], m[1] - appui[1]) > 8) poser(point(m)); }
-      if (glisse?.bouge) { glisse.d.vu = v.bars[v.cur][0]; sauver(); }
+      if (glisse?.bouge) { glisse.d.vu = maintenant(); sauver(); }
       appui = glisse = null;
     };
     calque.addEventListener('pointerup', lacher); calque.addEventListener('pointercancel', lacher);
-    calque.addEventListener('dblclick', () => { if (choisi?.type === 'texte') modifierTexte(); });
-    function modifierTexte() { const t = (prompt('Ton texte :', choisi.texte) || '').trim().slice(0, 120); if (t && t !== choisi.texte) { memoriser(); choisi.texte = t; sauver(); afficher(); } }
+    calque.addEventListener('dblclick', (e) => { if (choisi?.type === 'texte') modifierTexte(); else if (!choisi) relayer(e); });
+    async function modifierTexte() { const d = choisi, t = (await demander('Ton texte :', d.texte) || '').trim().slice(0, 120); if (t && t !== d.texte && liste().includes(d)) { memoriser(); d.texte = t; sauver(); afficher(); } }
 
     // ---------- Barres ----------
     barre.addEventListener('click', (e) => {
@@ -361,7 +394,7 @@
     style.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b || !choisi) return;
       if (b.dataset.c) { memoriser(); couleur = choisi.couleur = b.dataset.c; sauver(); choisir(choisi); }
-      else if (b.dataset.s === 'suppr') supprimer(); else modifierTexte();
+      else if (b.dataset.s === 'suppr') supprimer(); else if (b.dataset.s === 'ordre') o.utiliser(choisi); else modifierTexte();
     });
     // La barre se déplace avec sa poignée, et retrouve sa place à la prochaine visite
     const flottante = () => getComputedStyle(barre).position === 'absolute';
@@ -381,7 +414,11 @@
 
     return {
       // Appelé par la salle à chaque affichage du graphique
-      dessiner(vue) { if (v && v.cle !== vue.cle) { passe = []; choisi = trace = null; style.hidden = true; } v = vue; placer(place); afficher(); },
+      options, annuler, retablir, vider,
+      get actif() { return outil; }, get peutAnnuler() { return passe.length > 0; }, get peutRetablir() { return futur.length > 0; },
+      // Nouvelle séance : « Annuler » ne doit pas toucher un dessin fait ailleurs dans l'historique
+      nouvelleSeance() { passe = []; futur = []; glisse = trace = null; if (v) armer(null); choisi = null; style.hidden = true; },
+      dessiner(vue) { PAS = vue.pas || 900; if (v && v.cle !== vue.cle) { passe = []; futur = []; choisi = trace = null; style.hidden = true; } v = vue; placer(place); afficher(); },
       // Renvoie true si la touche a servi aux dessins (la salle ne doit alors rien en faire)
       clavier(e) {
         if (!v || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !/checkbox|radio/.test(document.activeElement.type)) return false;
@@ -389,6 +426,7 @@
         if ((e.key === 'Delete' || e.key === 'Backspace') && choisi) { supprimer(); return true; }
         if (e.key === 'Enter' && trace?.pts.length > 1 && finirChemin()) return true;
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { annuler(); return true; }
+        if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { retablir(); return true; }
         return false;
       },
     };
