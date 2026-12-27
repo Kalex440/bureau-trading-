@@ -1747,7 +1747,7 @@ document.querySelectorAll('#assist .at button').forEach((b) => b.addEventListene
 function accueilChat() {
   if (chatFil.children.length) return;
   const n = jtLire().filter(aCompleter).length;
-  chatDire('a', `Bonjour Kendji ☕ Envoie-moi une <b>capture d’écran</b> de ton trade (MT5, TradingView, historique…) : je remplis toute seule ta fiche de journal, leçon comprise. Tu peux aussi me poser une question.${n ? `<br>Il y a ${n} fiche(s) à compléter dans ton journal.` : ''}<br><small>📷, glisser-déposer ou Ctrl+V · 10 demandes par jour.</small>`);
+  chatDire('a', `Bonjour Kendji ☕ Envoie-moi une <b>capture d’écran</b> de ton trade (MT5, TradingView, historique…) : je remplis toute seule ta fiche de journal, leçon comprise. Tu peux aussi me poser une question.${n ? `<br>Il y a ${n} fiche(s) à compléter dans ton journal.` : ''}<br><small>📷, glisser-déposer ou Ctrl+V · questions : 30 par jour (partagées avec le panda du DCG) · captures : 10 par jour.</small>`);
 }
 async function clientSB() {
   if (sbClient) return sbClient;
@@ -1755,19 +1755,36 @@ async function clientSB() {
   sbClient = createClient(SB.url, SB.anon); return sbClient;
 }
 const contexteJournal = () => jtLire().slice(0, 6).map((e) => `${e.date} ${e.actif} ${e.sens > 0 ? 'achat' : 'vente'}${e.heure ? ' ' + e.heure : ''}${e.entree != null ? ` · signal OPR entrée ${e.entree} stop ${e.stop} (prix ${e.etf ? 'ETF ' + e.etf : 'MT5'})` : ''}${e.feu ? ` · check-up ${e.feu} ${e.conformite} %` : ''}${e.resultatRegles != null ? ` · résultat selon règles ${e.resultatRegles} R` : ''}`).join('\n');
-// Appel de la fonction Supabase « assistante ». Renvoie { data } ou { erreur, html }.
+// Ce que Ronda sait de Kendji, ajouté à chaque question pour qu'elle réfléchisse avec son contexte
+function questionRonda(q) {
+  const auj = BTMoteur.heureLocale(Math.floor(Date.now() / 1000)), cal = VRAIS.cal ? Calendrier.entre(VRAIS.cal, Date.now() / 1000, Date.now() / 1000 + 86400, ['USD', 'EUR', 'CAD', 'JPY'], 3).slice(0, 4).map((e) => `${e.dev} ${e.titre} à ${heureRE(e.t)}`).join(' ; ') : '';
+  const journal = contexteJournal().slice(0, 500);
+  const ctx = `[Tu réponds en tant que Ronda, l'assistante personnelle de Kendji dans son bureau de trading : chaleureuse, claire, directe, tu le tutoies. `
+    + `Il trade US30 et US100 (méthode OPR : bougie de référence 18h30, rectangle 18h45 heure de La Réunion) et EUR/USD, USD/CAD, USD/JPY sur MT5 (compte de propfirm, PU Prime). `
+    + `Nous sommes le ${auj.date.split('-').reverse().join('/')}, ${BTMoteur.texteHeure(auj.min)} à La Réunion.${cal ? ` Annonces fortes à venir : ${cal}.` : ''}${journal ? ` Son journal récent : ${journal}.` : ''} `
+    + `Réfléchis étape par étape avant de répondre, puis donne une réponse claire et concrète. Tu réponds à TOUTES ses questions, même hors trading (études, maths, langues, vie quotidienne…). `
+    + `Pour le trading : jamais de promesse de gain ni de conseil d'achat ou de vente ferme, rappelle la gestion du risque quand c'est utile.]\n\n`;
+  return (ctx.slice(0, 1990 - Math.min(q.length, 1200)) + q.slice(0, 1200)).slice(0, 1995);
+}
+// Appel de l'IA de Ronda (questions : fonction « tuteur » ; captures : fonction « assistante »). Renvoie { data } ou { erreur, html }.
 async function appelerAssistante(corps) {
   let c; try { c = await clientSB(); } catch (e) { return { erreur: 'Je n’arrive pas à joindre le serveur. Vérifie ta connexion internet.' }; }
   const session = (await c.auth.getSession()).data.session;
   if (!session) return { erreur: `Pour que je puisse lire tes captures, connecte-toi sur <a href="${URL_DCG}" target="_blank" rel="noopener">ton site DCG</a> dans ce même navigateur (comme pour le panda), puis reviens ici.` };
   try {
-    const { data, error } = await c.functions.invoke('assistante', { body: { ...corps, contexte: contexteJournal() } });
+    // Les questions passent par ta fonction « tuteur » (celle du panda du DCG, IA Mistral, qui marche déjà) : Ronda y répond à tout.
+    // Les captures d'écran passent par la fonction « assistante » (lecture d'images).
+    const question = corps.mode === 'question';
+    const { data, error } = question
+      ? await c.functions.invoke('tuteur', { body: { mode: 'libre', question: questionRonda(corps.question) } })
+      : await c.functions.invoke('assistante', { body: { ...corps, contexte: contexteJournal() } });
     if (error) {
       const st = error.context?.status; let d = {}; try { d = await error.context.clone().json(); } catch (e) { /* pas de JSON */ }
-      if (st === 404) return { erreur: 'Ma fonction n’est pas encore installée sur ton Supabase (fonction « assistante »).' };
+      if (st === 404) return { erreur: question ? 'La fonction « tuteur » de ton Supabase est introuvable.' : 'Ma fonction de lecture des captures n’est pas encore installée sur ton Supabase (fonction « assistante »). Pose-moi plutôt ta question en texte, ça marche.' };
+      if (st === 429 && question) return { erreur: 'Tu as utilisé tes 30 questions du jour (partagées avec le panda du DCG). Reviens demain !' };
       if (st === 401) return { erreur: `Ta connexion a expiré : reconnecte-toi sur <a href="${URL_DCG}" target="_blank" rel="noopener">ton site DCG</a>, puis reviens.` };
       if (st === 429 && d.restant === 0) return { erreur: 'Tu as utilisé tes 10 demandes du jour. Reviens demain ! Tu peux toujours remplir ton journal à la main.' };
-      return { erreur: `Je n’ai pas réussi (${esc(d.erreur || 'erreur ' + (st || 'inconnue'))}). Réessaie dans un instant.` };
+      return { erreur: `Je n’ai pas réussi (${esc(d.erreur || (st ? 'erreur ' + st : error.message || 'serveur injoignable'))}). Réessaie dans un instant.` };
     }
     return { data };
   } catch (e) { return { erreur: 'Je n’ai pas réussi à joindre ma fonction. Réessaie dans un instant.' }; }
@@ -1854,7 +1871,7 @@ $('#ac-form').addEventListener('submit', async (ev) => {
   ev.preventDefault(); const i = $('#ac-texte'), v = i.value.trim(); if (!v) return; i.value = ''; chatFil.querySelectorAll('.acb').forEach((z) => z.remove());
   chatDire('m', esc(v));
   if (chatAttente && chatAttente.startsWith('lecon:')) { const id = chatAttente.slice(6); chatAttente = null; jtModifier(id, (x) => { x.lecon = v; }); return chatDire('a', 'Leçon notée 📝'); }
-  if (/^(un |encore un )?caf[ée]/i.test(v)) { voirAssistante(); servirCafe(); return chatDire('a', 'Tout de suite ☕'); }
+  if (/^(un |encore un |mon |ton |le |un petit )?caf[ée]s?(?=$|[\s!.?,])(?!.*\?).{0,12}$/i.test(v) || /^(je veux|apporte(-moi)?|sers(-moi)?) (un |mon )?caf[ée]/i.test(v)) { voirAssistante(); servirCafe(); return chatDire('a', 'Tout de suite ☕'); }
   if (/^(mon |le )?journal$/i.test(v)) { ongletAssistante('journal'); return; }
   if (/expli.*(annonce|news|calendrier)/i.test(v)) { chatFil.lastElementChild && chatFil.lastElementChild.remove(); const n0 = Date.now() / 1000; return expliquerAnnonces((VRAIS.cal && VRAIS.cal.evenements || []).filter((e) => e.t > n0 && e.t < n0 + 30 * 3600 && e.impact >= 2 && MES_DEVISES.includes(e.dev)).slice(0, 3)); }
   const att = chatDire('a', 'Je réfléchis…');
