@@ -54,6 +54,16 @@
 .bt-tab th{color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.05em}
 .bt-tab td.bt-pourquoi{white-space:normal;min-width:180px;color:#c9ccd8}
 .bt-note{color:var(--dim);font-size:12px;margin:10px 0 0}
+.bt-ind{margin-top:8px;background:#0e0f14;border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:460px}
+.bt-ind[hidden]{display:none}
+.bi-ligne{display:flex;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid #1c1e26;font-size:13px}
+.bi-ligne.off .bi-nom{color:var(--dim)}
+.bi-pt{width:10px;height:10px;border-radius:50%;flex:none}
+.bi-nom{flex:1}
+.bi-ligne input{width:64px!important;min-height:28px!important;padding:3px 6px!important}
+.bi-oeil{background:none;border:1px solid var(--line);border-radius:8px;color:var(--ink);cursor:pointer;min-width:38px;min-height:30px;font-size:14px}
+.bi-oeil[aria-pressed=true]{border-color:#a78bfa;background:rgba(167,139,250,.15)}
+.bi-note{margin:6px 2px 2px;color:var(--dim);font-size:11px}
 @media (max-width:900px){.bt-corps{grid-template-columns:1fr}#btGraph{height:320px}.bt-ctrl .bt-aide{display:none}}`;
   document.head.append(css);
 
@@ -80,8 +90,10 @@
       <label style="color:var(--dim);font-size:12px;display:flex;gap:6px;align-items:center">Vitesse <select id="btVitesse"><option value="1200">lente</option><option value="600" selected>normale</option><option value="200">rapide</option></select></label>
       <button class="bt-b" id="btSeanceSuiv" type="button">Séance suivante ⏭</button>
       <label style="font-size:12px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="btRect" checked> Rectangle 18h30</label>
+      <button class="bt-b" id="btIndBtn" type="button" aria-expanded="false" aria-controls="btInd">📈 Indicateurs</button>
       <span class="bt-aide">Raccourci : flèche → ou barre d’espace</span>
     </div>
+    <div class="bt-ind" id="btInd" hidden aria-label="Indicateurs"></div>
     <div class="bt-msg" id="btMsg" aria-live="polite"></div>
   </section>
   <aside class="bt-carte" aria-label="Passer un ordre">
@@ -136,6 +148,7 @@
   document.body.append(salle);
   const $ = (s) => salle.querySelector(s);
   const outils = window.BTOutils.installer($('#btGraph'), message);
+  const indic = window.BTIndicateurs.installer($('#btIndBtn'), $('#btInd'), () => dessiner());
 
   // ---------- État ----------
   const reglages = Object.assign({ actif: 'US30', ...RQ.DEFAUTS, debut: 1065, decalage: 2 }, lire(CLE_REGLAGES, {}));
@@ -276,6 +289,8 @@
       g.strokeStyle = col; g.beginPath(); g.moveTo(cx, y(h)); g.lineTo(cx, y(l)); g.stroke();
       g.fillStyle = col; const yo = y(Math.max(o, c)), hc = Math.max(1, Math.abs(y(o) - y(c))); g.fillRect(cx - pas * 0.35, yo, pas * 0.7, hc);
     });
+    // indicateurs (SMA, EMA, range Asie, order blocks, sessions, écart de taux), calculés sur les bougies déjà jouées
+    indic.dessiner({ g, bars: S.bars, debut, cur: S.cur, x: (i) => x(i - debut), y, larg, haut: H - bas, pas, dateDe: (t) => new Date(t * 1000).toISOString().slice(0, 10), redessiner: dessiner });
     // heures (La Réunion) et changement de jour
     g.fillStyle = '#8e92a3'; g.textBaseline = 'alphabetic';
     let dernierJour = null;

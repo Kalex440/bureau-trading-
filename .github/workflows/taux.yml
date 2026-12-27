@@ -1,0 +1,32 @@
+name: Écart de taux US
+
+# Chaque jour ouvré, récupère l'écart de taux US 10 ans − 2 ans (FRED, série T10Y2Y) pour l'indicateur « Bond Yield Spread ».
+on:
+  schedule:
+    - cron: '23 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: taux
+  cancel-in-progress: false
+
+jobs:
+  taux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Mettre à jour l'écart de taux
+        run: node data/maj-taux.js
+      - name: Enregistrer s'il a changé
+        run: |
+          git config user.name "taux-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/taux.json
+          git diff --cached --quiet || (git commit -m "Écart de taux US mis à jour" && git pull --rebase && git push)

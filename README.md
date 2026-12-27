@@ -105,3 +105,15 @@ Filtre news (activé par défaut, bouton dans le classement) : aucun bot n'ouvre
 - **Niveaux clés** : plus haut et plus bas d'hier, de l'avant-séance (avant 18h30), sur 52 semaines, et plus haut historique (bougies journalières Twelve Data : 1 crédit de plus par indice). Ils sont tracés sur les graphiques OPR Telegram et dans la salle d'analyse.
 - **vs acheter-garder** (classement des bots) : ✅ si le bot (1 R = 1 % du compte) a gagné plus que si tu avais acheté l'actif au début de la période et attendu.
 - **🧪 Labo OPR** (classement des bots et salle d'analyse) : ta règle rejouée en 12 variantes (rectangle 15 ou 30 min, TP2 à 1,5R, 2R ou 3R, avec ou sans filtre H1), classées par total de R.
+
+## Indicateurs de la salle de backtest
+
+Bouton « 📈 Indicateurs » sous le graphique : liste façon TradingView, avec un œil pour afficher ou masquer chaque indicateur (réglages gardés dans le navigateur, clé `bt.indicateurs.v1`).
+
+- SMA (20) et deux EMA (9 et 21), périodes réglables.
+- Asian Session Range : plus haut et plus bas de la session de Tokyo, prolongés jusqu'à la session suivante.
+- Order Block Finder : dernière bougie opposée avant une impulsion d'au moins 1,5 ATR en 3 bougies, zone gardée tant qu'aucune clôture ne la traverse (3 derniers blocs de chaque sens).
+- Sessions : Tokyo, Londres et New York (heure d'été comprise), avec leur plus haut et plus bas.
+- Bond Yield Spread : écart de taux US 10 ans − 2 ans (FRED, série T10Y2Y) dans un petit panneau, données dans `data/taux.json`, mises à jour chaque jour ouvré par `.github/workflows/taux.yml`.
+
+Versions maison (`backtest/indicateurs.js`), pas le code des scripts TradingView ; tout est calculé seulement sur les bougies déjà jouées.
